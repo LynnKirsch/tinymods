@@ -707,7 +707,7 @@ async function batchScenario(page) {
   assert.equal(initial.active, 0); assert.equal(initial.scope, 'Для всей очереди'); assert.equal(initial.quality, 'q85');
   assert.equal(await page.fn(() => document.querySelector('.source-row')), null, 'no redundant selected-file row');
   assert.equal(await page.fn(() => Array.from(document.querySelectorAll('.processing-scope button')).map(el => el.textContent.trim()).join('|')), 'Для всей очереди|По отдельности');
-  assert.equal(await page.fn(() => Number(document.querySelector('.profile-availability strong')?.textContent.match(/—\\s*(\\d+)\\s*px/)?.[1])), 960, 'common limit is the smallest original width');
+  assert.equal(await page.fn(() => Number(document.querySelector('.profile-availability strong')?.textContent.match(/—\s*(\d+)\s*px/)?.[1])), 960, 'common limit is the smallest original width');
   step('batch: whole custom-size card activates prefilled shared width');
   const initialCustomWidth = await page.fn(() => Number(document.querySelector('input[aria-label="Нужная ширина файла в пикселях"]')?.value));
   assert.equal(initialCustomWidth, 960);

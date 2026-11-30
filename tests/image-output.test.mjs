@@ -922,7 +922,7 @@ test("Optimize CTAs use missing/stale results independently of mode and download
   function visit(node) {
     if (ts.isJsxElement(node) && node.openingElement.attributes.properties.some(property =>
       ts.isJsxAttribute(property) && property.name.getText(componentAst) === "className" &&
-      property.initializer?.getText(componentAst) === '"batch-optimize-all"')) batchButton = node;
+      property.initializer?.getText(componentAst) === '"primary-button batch-optimize-all"')) batchButton = node;
     ts.forEachChild(node, visit);
   }
   visit(componentAst);
@@ -2277,7 +2277,7 @@ test("Optima chrome keeps red guides and crop hit geometry outside its visual ov
 });
 
 test("Optimizer visual icons preserve accessible buttons and existing click handlers", () => {
-  assert.match(componentSource, /onClick=\{resetImage\}[\s\S]*?aria-label="Удалить активную фотографию из очереди"[\s\S]*?<svg aria-hidden="true"/);
+  assert.doesNotMatch(componentSource, /onClick=\{resetImage\}/, "selected file is removed only from the queue");
   assert.match(componentSource, /onClick=\{\(\) => removeBatchItem\(item.id\)\}[\s\S]*?<svg aria-hidden="true"/);
   assert.match(componentSource, /<ServiceHelpDrawer open=\{sizeGuideOpen\} onClose=\{\(\) => setSizeGuideOpen\(false\)\}/);
   assert.ok(componentSource.includes('stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"'));
@@ -2388,6 +2388,7 @@ test("acceptFiles scans original decoded pixels before close and keeps format se
     crypto, getAvailableImageProfiles, DEFAULT_ENCODER_QUALITY, MAX_BATCH_FILES, getUploadCandidates, calculateCropRect,
     DEFAULT_CROP: { aspectRatio: null, positionX: 50, positionY: 50 },
     addingFiles: false, batchItems: [], batchAspectRatio: null, activeItemId: null, availableCropWidth: 1,
+    scopeChoiceRef: { current: false }, setSizeScope: (scope) => { context.scope = scope; },
     currentBatchSnapshot: () => null, isAcceptedFile: file => ["image/png", "image/jpeg"].includes(file.type), isHeicFile: () => false,
     setAddingFiles() {}, setError() {}, previewUrlsRef: { current: new Set() },
     document: alphaTileDocument(reads), window: { setTimeout: (fn) => fn() },
@@ -2405,6 +2406,7 @@ test("acceptFiles scans original decoded pixels before close and keeps format se
   assert.deepEqual(Array.from(context.batchItems, (item) => item.sourceInfo.hasTransparency),
     [true, false, false, false, false]);
   assert.equal(context.active.mode, "transparent-png");
+  assert.equal(context.scope, "all", "multi-file uploads default to the shared scope");
   assert.deepEqual(closed, [transparent, opaque, signatureOnly, mimeOnly, jpeg]);
   assert.equal(reads.length, 20, "each 474x381 decoded original is scanned in four tiles");
 });
