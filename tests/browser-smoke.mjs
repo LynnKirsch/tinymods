@@ -794,7 +794,7 @@ async function batchScenario(page) {
   const chooseReadyWidth = async width => page.clickExpression(
     `Array.from(document.querySelectorAll('.preview-size-bar button')).find(el => el.textContent.trim() === "${width}px")`);
   const activeReadyWidth = () => page.fn(() => Number(
-    document.querySelector('.preview-size-bar button[aria-pressed="true"]')?.textContent.match(/\\d+/)?.[0]));
+    document.querySelector('.preview-size-bar button[aria-pressed="true"]')?.textContent.match(/\d+/)?.[0]));
   const smallReadyWidth = expectedWidths[0], largeReadyWidth = expectedWidths[1];
   await chooseReadyWidth(smallReadyWidth);
   for (let index = 0; index < 3; index++) {
