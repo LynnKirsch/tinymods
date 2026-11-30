@@ -786,6 +786,39 @@ async function batchScenario(page) {
   step('batch: paired results and smallest format for each target');
   const targetWidths = async () => (await page.fn(() => Array.from(document.querySelectorAll('.preview-size-bar button')).map(el => Number(el.textContent.match(/\d+/)?.[0])))).sort((a, b) => a - b);
   const expectedWidths = [...preset.widths].sort((a, b) => a - b);
+
+  step('batch: shared ready-result width defaults to all, with individual override');
+  const resultScope = label => page.clickText(label, 'document.querySelector(".result-size-scope")');
+  assert.equal(await page.fn(() => Array.from(document.querySelectorAll('.result-size-scope button'))
+    .find(el => el.getAttribute('aria-pressed') === 'true')?.textContent.trim()), 'Для всей очереди');
+  const chooseReadyWidth = async width => page.clickExpression(
+    `Array.from(document.querySelectorAll('.preview-size-bar button')).find(el => el.textContent.trim() === "${width}px")`);
+  const activeReadyWidth = () => page.fn(() => Number(
+    document.querySelector('.preview-size-bar button[aria-pressed="true"]')?.textContent.match(/\\d+/)?.[0]));
+  const smallReadyWidth = expectedWidths[0], largeReadyWidth = expectedWidths[1];
+  await chooseReadyWidth(smallReadyWidth);
+  for (let index = 0; index < 3; index++) {
+    await photo(index);
+    assert.equal(await activeReadyWidth(), smallReadyWidth, `photo ${index + 1} inherits shared ready width`);
+    assert.equal(await page.fn(() => document.querySelectorAll('.format-result-row input:checked').length), 1);
+  }
+  assert.match(await page.fn(() => document.querySelector('.result-download-button')?.textContent), /Скачать 3 файлов/i);
+  await resultScope('По отдельности');
+  await photo(1);
+  await chooseReadyWidth(largeReadyWidth);
+  assert.equal(await activeReadyWidth(), largeReadyWidth);
+  await photo(0); assert.equal(await activeReadyWidth(), smallReadyWidth, 'photo 1 retains its own width');
+  await photo(2); assert.equal(await activeReadyWidth(), smallReadyWidth, 'photo 3 retains its own width');
+  await photo(1); assert.equal(await activeReadyWidth(), largeReadyWidth, 'photo 2 retains independent width');
+  await resultScope('Для всей очереди');
+  for (let index = 0; index < 3; index++) {
+    await photo(index);
+    assert.equal(await activeReadyWidth(), largeReadyWidth, 'switching back to all syncs ready widths');
+  }
+  await photo(0);
+  await resultScope('По отдельности');
+  assert.equal(await page.fn(() => window.__optimaSmokeWorkers.flatMap(worker => worker.sent).filter(message => message.kind === 'encode').length),
+    6, 'changing ready width never re-encodes files');
   for (let index = 0; index < 3; index++) {
     await photo(index);
     await page.wait(() => document.querySelectorAll('.preview-size-bar button').length === 2, 'paired result sizes');

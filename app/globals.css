@@ -6691,6 +6691,22 @@ padding: 20px 56px 20px 20px;
 .release-page .batch-action-grid.is-single { grid-template-columns: minmax(0, 1fr); }
 .release-page .batch-optimize-all { min-width: 0; white-space: normal; }
 
+.release-page .result-size-scope {
+  margin-bottom: var(--ui-space-8);
+}
+.release-page .result-size-scope-note {
+  display: block;
+  margin-bottom: var(--ui-space-12);
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.release-page .result-size-unavailable {
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 /* Privacy uses the shared Editor palette and service navigation. */
 .legal-header {
   position: relative;

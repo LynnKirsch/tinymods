@@ -916,6 +916,80 @@ test("PNG single handler skips invalid custom quality and retains raw and commit
   assert.equal(issue, "Oxi failed");
 });
 
+
+test("ready output width applies to all photos by default; individual mode changes only active photo", () => {
+  const createResult = (widths) => ({
+    ...resultFixture(),
+    results: widths.map((width) => {
+      const height = Math.round(width * 3 / 4);
+      return { width, height, variants: [
+        { format: "avif", blob: new Blob(["avif-large"]), size: 10, fileName: width + ".avif" },
+        { format: "webp", blob: new Blob(["sm"]), size: 2, fileName: width + ".webp" },
+      ] };
+    }),
+  });
+  const makeItem = (id, widths) => ({
+    id, result: createResult(widths), previewWidth: widths[0], previewFormat: "avif",
+    selectedOutputKeys: [], file: new File([id], id + ".jpg"),
+  });
+  const items = [makeItem("a", [1024, 768]), makeItem("b", [1024, 768]), makeItem("c", [1024, 768])];
+  const context = productionFunctions([
+    "commonReadyResultWidths", "selectBatchResultWidth", "applySharedResultWidth",
+    "chooseResultWidth", "switchResultSizeScope", "buildBatchDownloadSet",
+  ], {
+    outputSelectionKey, working: false, resultSizeScope: "all", sizeScope: "all",
+    result: items[0].result, previewWidth: 1024, previewFormat: "avif",
+    batchItems: items, visibleBatchItems: items, commonResultWidths: [1024, 768],
+    activeItemId: "a", selectedBatchItemIds: new Set(["a", "b", "c"]),
+    currentBatchSnapshot: () => ({
+      ...context.batchItems.find((item) => item.id === context.activeItemId),
+      previewWidth: context.previewWidth, previewFormat: context.previewFormat,
+      selectedOutputKeys: [...(context.selectedOutputKeys ?? [])],
+    }),
+    setBatchItems: (next) => { context.batchItems = next; context.visibleBatchItems = next; },
+    setPreviewWidth: (value) => { context.previewWidth = value; },
+    setPreviewFormat: (value) => { context.previewFormat = value; },
+    setSelectedOutputKeys: (value) => { context.selectedOutputKeys = value; },
+    setResultSizeScope: (value) => { context.resultSizeScope = value; },
+  });
+  assert.deepEqual(Array.from(context.commonReadyResultWidths(items)), [1024, 768]);
+  assert.deepEqual(Array.from(context.commonReadyResultWidths([...items.slice(0, 2), makeItem("x", [768])])), [768]);
+  assert.deepEqual(Array.from(context.commonReadyResultWidths([...items.slice(0, 2), makeItem("x", [640])])), []);
+  assert.equal(context.resultSizeScope, "all", "shared result scope is initially selected");
+  context.chooseResultWidth(768);
+  for (const item of context.batchItems) {
+    assert.equal(item.previewWidth, 768);
+    assert.equal(item.selectedOutputKeys.length, 1);
+    assert.equal(item.previewFormat, "webp", "smallest available variant is selected independently");
+  }
+  const download = context.buildBatchDownloadSet(context.batchItems, context.selectedBatchItemIds);
+  assert.equal(download.length, 3);
+  assert.ok(download.every((output) => output.width === 768 && output.variant.format === "webp"));
+  context.switchResultSizeScope("individual");
+  context.chooseResultWidth(1024);
+  assert.deepEqual(context.batchItems.map((item) => item.previewWidth), [768, 768, 768],
+    "only the active React view changes until the next snapshot is stored");
+  assert.equal(context.previewWidth, 1024);
+  context.switchResultSizeScope("all");
+  assert.deepEqual(context.batchItems.map((item) => item.previewWidth), [1024, 1024, 1024],
+    "switching back to shared applies the active target to the entire queue");
+  context.chooseResultWidth(1024);
+  assert.equal(context.buildBatchDownloadSet(context.batchItems, context.selectedBatchItemIds).length, 3);
+  assert.ok(context.batchItems.every((item) => item.result.results.length === 2),
+    "preview selection does not remove either encoded size");
+  assert.deepEqual(Array.from(context.commonReadyResultWidths([items[0], { ...items[1], result: null }])), [],
+    "mixed or missing outputs do not offer a misleading shared size");
+});
+
+test("ready-result scope is independently controlled and defaults to all", () => {
+  assert.match(componentSource, /\[resultSizeScope, setResultSizeScope\] = useState<SizeScope>\("all"\)/);
+  assert.match(componentSource, /className="processing-scope result-size-scope" role="group"/);
+  assert.match(componentSource, /aria-pressed=\{resultSizeScope === "all"\}[\s\S]*?Для всей очереди/);
+  assert.match(componentSource, /aria-pressed=\{resultSizeScope === "individual"\}[\s\S]*?По отдельности/);
+  assert.match(componentSource, /const resultWidthChoices = resultSizeScope === "all"/);
+  assert.match(componentSource, /function chooseResultWidth\(width: number\)/);
+});
+
 test("Optimize CTAs use missing/stale results independently of mode and download selection", () => {
   const lifecycle = productionFunctions(["isOptimizationCurrent", "optimizationSettingsKey", "commitResult", "pendingProfile"], { outputSelectionKey });
   let batchButton;
@@ -1259,7 +1333,11 @@ function productionFunctions(names, bindings, sourceAst = componentAst) {
     chooseCustomWidth: ["parseCustomWidth"],
     finishCustomWidthInput: ["parseCustomWidth", "effectiveCropMaximum"],
     handleCustomWidthKeyDown: ["finishCustomWidthInput"],
-    chooseResultWidth: ["defaultOutputSelectionForTarget", "smallestAvailableVariant"],
+    commonReadyResultWidths: [],
+    selectBatchResultWidth: ["defaultOutputSelectionForTarget", "smallestAvailableVariant"],
+    applySharedResultWidth: ["selectBatchResultWidth"],
+    switchResultSizeScope: ["applySharedResultWidth"],
+    chooseResultWidth: ["defaultOutputSelectionForTarget", "smallestAvailableVariant", "applySharedResultWidth"],
     runOptimization: ["transparentPngTargetProfile", "optimizationSettingsKey"],
     runBatchOptimization: ["scopedBatchItem", "transparentPngTargetProfile", "cropAvailableWidth", "optimizationSettingsKey", "pendingProfile"],
     syncOptionsToCrop: ["reconcileBatchSize", "currentCropLimit", "reconcileSizeSettings"],

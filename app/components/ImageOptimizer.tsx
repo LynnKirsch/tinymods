@@ -293,6 +293,26 @@ function defaultOutputSelectionForTarget(result: OptimizationResult, width: numb
   return output && variant ? [outputSelectionKey(output.width, output.height, variant)] : [];
 }
 
+// Result-size selection is independent from the pre-optimization sizing scope.
+function commonReadyResultWidths(items: BatchItem[]) {
+  if (items.length < 2 || items.some((item) => !item.result)) return [];
+  return (items[0].result?.results ?? [])
+    .filter((output) => output.variants.length > 0 && items.every((item) =>
+      item.result?.results.some((candidate) => candidate.width === output.width && candidate.variants.length > 0)))
+    .map((output) => output.width);
+}
+
+function selectBatchResultWidth(item: BatchItem, width: number): BatchItem {
+  if (!item.result?.results.some((output) => output.width === width && output.variants.length > 0)) return item;
+  const smallest = smallestAvailableVariant(item.result, width);
+  return {
+    ...item,
+    previewWidth: width,
+    previewFormat: smallest?.format ?? item.previewFormat,
+    selectedOutputKeys: defaultOutputSelectionForTarget(item.result, width),
+  };
+}
+
 function isDownloadableBatchItem(item: BatchItem, batchLimit: number) {
   if (!item.result?.results.some((output) => output.variants.length > 0)) return false;
   if (item.result.mode !== "transparent-png") return true;
@@ -670,6 +690,7 @@ export default function ImageOptimizer() {
   const batchSelectAllRef = useRef<HTMLInputElement>(null);
   const [batchAspectRatio, setBatchAspectRatio] = useState<number | null>(null);
   const [sizeScope, setSizeScope] = useState<SizeScope>("individual");
+  const [resultSizeScope, setResultSizeScope] = useState<SizeScope>("all");
   const scopeChoiceRef = useRef(false);
   const [batchSize, setBatchSize] = useState<SizeSettings | null>(null);
   const [batchQuality, setBatchQuality] = useState<{ qualityTier: QualityTier; customQuality: string } | null>(null);
@@ -1057,6 +1078,7 @@ export default function ImageOptimizer() {
     setBatchSize(null);
     setBatchQuality(null);
     setSizeScope("individual");
+    setResultSizeScope("all");
     scopeChoiceRef.current = false;
   }
 
@@ -1393,8 +1415,37 @@ export default function ImageOptimizer() {
     event.currentTarget.blur();
   }
 
+  function applySharedResultWidth(width: number) {
+    if (working || !commonResultWidths.includes(width)) return;
+    const snapshot = currentBatchSnapshot();
+    const nextItems = batchItems.map((item) =>
+      selectBatchResultWidth(snapshot?.id === item.id ? snapshot : item, width));
+    setBatchItems(nextItems);
+    const active = nextItems.find((item) => item.id === activeItemId);
+    if (active) {
+      setPreviewWidth(active.previewWidth);
+      setPreviewFormat(active.previewFormat);
+      setSelectedOutputKeys([...active.selectedOutputKeys]);
+    }
+  }
+
+  function switchResultSizeScope(scope: SizeScope) {
+    if (working || scope === resultSizeScope) return;
+    if (scope === "all" && commonResultWidths.length) {
+      const width = previewWidth !== null && commonResultWidths.includes(previewWidth)
+        ? previewWidth : commonResultWidths[0];
+      applySharedResultWidth(width);
+    }
+    setResultSizeScope(scope);
+  }
+
   function chooseResultWidth(width: number) {
-    if (!result || working || width === (previewWidth ?? result.results[0]?.width)) return;
+    if (!result || working) return;
+    if (resultSizeScope === "all" && visibleBatchItems.length > 1) {
+      applySharedResultWidth(width);
+      return;
+    }
+    if (width === (previewWidth ?? result.results[0]?.width)) return;
     setPreviewWidth(width);
     setSelectedOutputKeys(defaultOutputSelectionForTarget(result, width));
     const selectedVariant = smallestAvailableVariant(result, width);
@@ -1525,6 +1576,9 @@ export default function ImageOptimizer() {
     isDownloadableBatchItem(item, sizeScope === "all" && batchSize ? currentLimit : cropAvailableWidth(item)),
   );
   const readyBatchItemIds = readyBatchItems.map((item) => item.id);
+  const commonResultWidths = commonReadyResultWidths(visibleBatchItems);
+  const resultWidthChoices = resultSizeScope === "all" && visibleBatchItems.length > 1
+    ? commonResultWidths : result?.results.map((output) => output.width) ?? [];
   const selectedReadyCount = readyBatchItemIds.filter((id) => selectedBatchItemIds.has(id)).length;
   const batchMasterChecked = readyBatchItemIds.length > 0 && selectedReadyCount === readyBatchItemIds.length;
   const batchMasterIndeterminate = selectedReadyCount > 0 && !batchMasterChecked;
@@ -2272,24 +2326,47 @@ export default function ImageOptimizer() {
           ) : null}
           <div className="result-stage">
             <div className="comparison-preview">
+              {visibleBatchItems.length > 1 ? (
+                <>
+                  <div className="processing-scope result-size-scope" role="group" aria-label="Область выбора размера готовых файлов">
+                    <button type="button" aria-pressed={resultSizeScope === "all"}
+                      onClick={() => switchResultSizeScope("all")} disabled={working}>
+                      Для всей очереди
+                    </button>
+                    <button type="button" aria-pressed={resultSizeScope === "individual"}
+                      onClick={() => switchResultSizeScope("individual")} disabled={working}>
+                      По отдельности
+                    </button>
+                  </div>
+                  <small className="result-size-scope-note">
+                    {resultSizeScope === "all"
+                      ? "Выбранный размер применяется к готовым файлам всей очереди без повторной оптимизации."
+                      : "Выбранный размер применяется только к текущей фотографии."}
+                  </small>
+                </>
+              ) : null}
               <div className="preview-size-bar">
                 <span>
-                  <strong>Размер для просмотра</strong>
+                  <strong>{resultSizeScope === "all" && visibleBatchItems.length > 1
+                    ? "Размер для всей очереди" : "Размер для просмотра и скачивания"}</strong>
                   <small>Исходный размер: {sourceInfo.width} × {sourceInfo.height} px · {formatBytes(file.size)}</small>
                 </span>
                 <div>
-                  {result.results.map((widthResult) => (
+                  {resultWidthChoices.map((width) => (
                     <button
-                      className={comparisonResult.width === widthResult.width ? "is-active" : ""}
+                      className={comparisonResult.width === width ? "is-active" : ""}
                       type="button"
-                      onClick={() => chooseResultWidth(widthResult.width)}
+                      onClick={() => chooseResultWidth(width)}
                       disabled={working}
-                      aria-pressed={comparisonResult.width === widthResult.width}
-                      key={widthResult.width}
+                      aria-pressed={comparisonResult.width === width}
+                      key={width}
                     >
-                      {widthResult.width}px
+                      {width}px
                     </button>
                   ))}
+                  {!resultWidthChoices.length ? (
+                    <small className="result-size-unavailable">Нет общего готового размера. Выберите «По отдельности».</small>
+                  ) : null}
                 </div>
               </div>
               <div className="compare" style={{ aspectRatio: `${comparisonResult.width} / ${comparisonResult.height}` }}>
@@ -2306,7 +2383,7 @@ export default function ImageOptimizer() {
                 </div>
                 <strong>{comparisonResult.width} × {comparisonResult.height} px</strong>
               </div>
-              <small>Выберите файлы для скачивания</small>
+              <small>{visibleBatchItems.length > 1 ? "Формат для выбранной фотографии" : "Выберите файлы для скачивания"}</small>
             </div>
             <div className="format-comparison-list">
               {comparisonFormats.map((variant) => {
