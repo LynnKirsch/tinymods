@@ -714,7 +714,16 @@ async function batchScenario(page) {
   assert.equal(initial.profile, undefined, 'shared target is not committed before selection');
   await page.clickExpression('document.querySelector(".is-custom-profile .custom-size-help")');
   assert.equal((await state()).profile, 'custom', 'custom size selected by card surface click');
-  assert.equal(await page.fn(() => document.querySelector('.batch-optimize-all')?.classList.contains('primary-button')), true, 'shared CTA uses the same primary style');
+  assert.equal(await page.fn(() => {
+    const button = document.querySelector('.batch-optimize-all');
+    if (!button) return false;
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = getComputedStyle(button).getPropertyValue('--ui-accent').trim();
+    document.body.appendChild(probe);
+    const sameColor = getComputedStyle(button).backgroundColor === getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return sameColor;
+  }), true, 'shared CTA uses the primary accent background');
   await page.clickExpression('document.querySelector(\'input[name="profile"]:not([value="custom"])\').closest("label")');
   await page.click('input[aria-label="Нужная ширина файла в пикселях"]');
   assert.equal((await state()).profile, 'custom', 'focusing the numeric input selects custom without changing its value');

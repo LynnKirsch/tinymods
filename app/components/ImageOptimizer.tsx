@@ -2183,7 +2183,7 @@ export default function ImageOptimizer() {
               ) : null}
               {sizeScope === "all" && batchNeedsOptimization ? (
                 <button
-                  className="primary-button batch-optimize-all"
+                  className="batch-optimize-all"
                   type="button"
                   onClick={runBatchOptimization}
                 >

@@ -6358,7 +6358,7 @@ padding: 20px 56px 20px 20px;
 .release-page .optimizer-stage :is(.primary-button, .crop-save-row button):active:not(:disabled) { background: var(--ui-accent-active); }
 .release-page .optimizer-stage .primary-button i { background: transparent; color: inherit; }
 .release-page .optimizer-stage :is(.primary-button, .crop-save-row button):disabled { background: var(--ui-surface-3); color: var(--ui-text-disabled); }
-.release-page .optimizer-stage .batch-optimize-all { background: var(--ui-accent); border-color: transparent; color: var(--ui-text-on-accent); }
+.release-page .optimizer-stage .batch-optimize-all { background: var(--ui-accent); border: 0; border-radius: var(--ui-radius-md); color: var(--ui-text-on-accent); box-shadow: none; }
 .release-page .optimizer-stage .batch-optimize-all:hover:not(:disabled) { background: var(--ui-accent-hover); }
 .release-page .optimizer-stage .batch-optimize-all strong,
 .release-page .optimizer-stage .format-comparison-title .result-quality { background: var(--ui-accent-soft); color: var(--ui-accent-ink); border-radius: var(--ui-radius-xs); }

@@ -119,7 +119,7 @@ test("one preparation block exposes accessible exclusive scopes and no old toolb
   assert.match(css, /\.processing-scope button:focus-visible/);
   assert.doesNotMatch(componentSource, /className="source-row"/, "do not duplicate selected file under queue");
   assert.match(componentSource, /nextItems\.length > 1 && !scopeChoiceRef\.current\) setSizeScope\("all"\)/);
-  assert.match(componentSource, /className="primary-button batch-optimize-all"/);
+  assert.match(componentSource, /className="batch-optimize-all"/);
   assert.match(css, /\.optimizer-stage \.batch-optimize-all \{ background: var\(--ui-accent\)/);
   assert.match(componentSource, /onFocus=\{\(\) => chooseSizeProfile\("custom"\)\}/);
 });
@@ -922,7 +922,7 @@ test("Optimize CTAs use missing/stale results independently of mode and download
   function visit(node) {
     if (ts.isJsxElement(node) && node.openingElement.attributes.properties.some(property =>
       ts.isJsxAttribute(property) && property.name.getText(componentAst) === "className" &&
-      property.initializer?.getText(componentAst) === '"primary-button batch-optimize-all"')) batchButton = node;
+      property.initializer?.getText(componentAst) === '"batch-optimize-all"')) batchButton = node;
     ts.forEachChild(node, visit);
   }
   visit(componentAst);
