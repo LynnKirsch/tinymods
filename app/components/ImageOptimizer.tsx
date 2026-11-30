@@ -302,6 +302,15 @@ function commonReadyResultWidths(items: BatchItem[]) {
     .map((output) => output.width);
 }
 
+function hasSingleSharedReadyWidth(items: BatchItem[], commonWidths: number[]) {
+  if (items.length < 2 || commonWidths.length !== 1) return false;
+  const width = commonWidths[0];
+  return items.every((item) => {
+    const available = item.result?.results.filter((output) => output.variants.length > 0) ?? [];
+    return available.length === 1 && available[0].width === width;
+  });
+}
+
 function selectBatchResultWidth(item: BatchItem, width: number): BatchItem {
   if (!item.result?.results.some((output) => output.width === width && output.variants.length > 0)) return item;
   const smallest = smallestAvailableVariant(item.result, width);
@@ -1577,6 +1586,7 @@ export default function ImageOptimizer() {
   );
   const readyBatchItemIds = readyBatchItems.map((item) => item.id);
   const commonResultWidths = commonReadyResultWidths(visibleBatchItems);
+  const hideResultSizeScope = hasSingleSharedReadyWidth(visibleBatchItems, commonResultWidths);
   const resultWidthChoices = resultSizeScope === "all" && visibleBatchItems.length > 1
     ? commonResultWidths : result?.results.map((output) => output.width) ?? [];
   const selectedReadyCount = readyBatchItemIds.filter((id) => selectedBatchItemIds.has(id)).length;
@@ -2326,28 +2336,21 @@ export default function ImageOptimizer() {
           ) : null}
           <div className="result-stage">
             <div className="comparison-preview">
-              {visibleBatchItems.length > 1 ? (
-                <>
-                  <div className="processing-scope result-size-scope" role="group" aria-label="Область выбора размера готовых файлов">
-                    <button type="button" aria-pressed={resultSizeScope === "all"}
-                      onClick={() => switchResultSizeScope("all")} disabled={working}>
-                      Для всей очереди
-                    </button>
-                    <button type="button" aria-pressed={resultSizeScope === "individual"}
-                      onClick={() => switchResultSizeScope("individual")} disabled={working}>
-                      По отдельности
-                    </button>
-                  </div>
-                  <small className="result-size-scope-note">
-                    {resultSizeScope === "all"
-                      ? "Выбранный размер применяется к готовым файлам всей очереди без повторной оптимизации."
-                      : "Выбранный размер применяется только к текущей фотографии."}
-                  </small>
-                </>
+              {visibleBatchItems.length > 1 && !hideResultSizeScope ? (
+                <div className="processing-scope result-size-scope" role="group" aria-label="Область выбора размера готовых файлов">
+                  <button type="button" aria-pressed={resultSizeScope === "all"}
+                    onClick={() => switchResultSizeScope("all")} disabled={working}>
+                    Для всей очереди
+                  </button>
+                  <button type="button" aria-pressed={resultSizeScope === "individual"}
+                    onClick={() => switchResultSizeScope("individual")} disabled={working}>
+                    По отдельности
+                  </button>
+                </div>
               ) : null}
               <div className="preview-size-bar">
                 <span>
-                  <strong>{resultSizeScope === "all" && visibleBatchItems.length > 1
+                  <strong>{(hideResultSizeScope || resultSizeScope === "all") && visibleBatchItems.length > 1
                     ? "Размер для всей очереди" : "Размер для просмотра и скачивания"}</strong>
                   <small>Исходный размер: {sourceInfo.width} × {sourceInfo.height} px · {formatBytes(file.size)}</small>
                 </span>
