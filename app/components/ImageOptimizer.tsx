@@ -670,6 +670,7 @@ export default function ImageOptimizer() {
   const batchSelectAllRef = useRef<HTMLInputElement>(null);
   const [batchAspectRatio, setBatchAspectRatio] = useState<number | null>(null);
   const [sizeScope, setSizeScope] = useState<SizeScope>("individual");
+  const scopeChoiceRef = useRef(false);
   const [batchSize, setBatchSize] = useState<SizeSettings | null>(null);
   const [batchQuality, setBatchQuality] = useState<{ qualityTier: QualityTier; customQuality: string } | null>(null);
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
@@ -731,7 +732,7 @@ export default function ImageOptimizer() {
   const currentLimit = Number(currentCropLimit(batchItems, activeItemId, appliedCropWidth, sizeScope));
   const effectiveMaxWidth = effectiveCropMaximum(currentLimit);
   const displayedSize = sizeScope === "all" && batchSize ? sharedSizeForLimit(batchSize, currentLimit) : null;
-  const displayedWidth = String(displayedSize?.customWidth ?? customWidth);
+  const displayedWidth = String(sizeScope === "all" && !batchSize ? effectiveMaxWidth : displayedSize?.customWidth ?? customWidth);
   const selectionMode = sizeScope === "all" ? "photo" : optimizationMode;
   const availableProfiles = useMemo(
     () => availableSelectionProfiles(selectionMode, currentLimit),
@@ -1020,7 +1021,9 @@ export default function ImageOptimizer() {
   }
 
   function switchProcessingScope(scope: SizeScope) {
-    if (working || scope === sizeScope) return;
+    if (working) return;
+    scopeChoiceRef.current = true;
+    if (scope === sizeScope) return;
     const snapshot = currentBatchSnapshot();
     if (snapshot) setBatchItems((items) => items.map((item) => item.id === snapshot.id ? snapshot : item));
     setSizeScope(scope);
@@ -1054,6 +1057,7 @@ export default function ImageOptimizer() {
     setBatchSize(null);
     setBatchQuality(null);
     setSizeScope("individual");
+    scopeChoiceRef.current = false;
   }
 
   function removeBatchItem(itemId: string) {
@@ -1193,6 +1197,8 @@ export default function ImageOptimizer() {
     const wasTruncated = nextFiles.length > availableSlots;
     const allItems = [...storedItems, ...preparedItems];
     const nextItems = reconcileQueueSizes(allItems);
+    // Start multi-file queues with one shared target unless the user explicitly chose a scope.
+    if (nextItems.length > 1 && !scopeChoiceRef.current) setSizeScope("all");
     setBatchItems(nextItems);
     reconcileBatchSize(nextItems);
     const nextActive = nextItems.find((item) => item.id === activeItemId) ?? nextItems[0];
@@ -1216,10 +1222,6 @@ export default function ImageOptimizer() {
     setDragging(false);
     const nextFiles = Array.from(event.dataTransfer.files ?? []);
     if (nextFiles.length) void acceptFiles(nextFiles);
-  }
-
-  function resetImage() {
-    if (activeItemId) removeBatchItem(activeItemId);
   }
 
   function updateDraftCrop(nextCrop: CropSettings) {
@@ -1896,36 +1898,14 @@ export default function ImageOptimizer() {
 
           </section>
 
-          <div className="source-row">
-            {/* Blob URL is created locally and cannot use Next's image loader. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={sourceInfo.previewUrl} alt="Загруженный оригинал" />
-            <div>
-              <strong>{file.name}</strong>
-              <span>
-                Фото {activeItemNumber} из {batchItems.length} · {sourceInfo.width} ×{" "}
-                {sourceInfo.height} · {formatBytes(file.size)} · {extensionLabel(file.type)}
-              </span>
-            </div>
-            <button
-              className="icon-button"
-              type="button"
-              onClick={resetImage}
-              disabled={working}
-              aria-label="Удалить активную фотографию из очереди"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" /></svg>
-            </button>
-          </div>
-
           <fieldset className="setting-group crop-setting-group" disabled={working}>
             <legend>Сначала подготовьте кадр</legend>
             <div className="processing-scope" role="group" aria-label="Режим обработки">
-              <button type="button" aria-pressed={sizeScope === "individual"} onClick={() => switchProcessingScope("individual")}>
-                По отдельности
-              </button>
               <button type="button" aria-pressed={sizeScope === "all"} onClick={() => switchProcessingScope("all")}>
                 Для всей очереди
+              </button>
+              <button type="button" aria-pressed={sizeScope === "individual"} onClick={() => switchProcessingScope("individual")}>
+                По отдельности
               </button>
             </div>
             <div className="crop-intro">
@@ -2076,8 +2056,13 @@ export default function ImageOptimizer() {
             <div className="profile-grid">
               {availableProfiles.map((item) => (
                 <div
-                  className={`profile-card ${activeProfileId === item.id ? "is-selected" : ""} ${item.id === "custom" ? "is-custom-profile" : ""}`}
+                  className={`profile-card ${(sizeScope !== "all" || batchSize !== null) && activeProfileId === item.id ? "is-selected" : ""} ${item.id === "custom" ? "is-custom-profile" : ""}`}
                   key={item.id}
+                  onClick={item.id === "custom" ? (event) => {
+                    // Clicking anywhere in the custom-size card selects the displayed width; its help action stays independent.
+                    if (event.target instanceof Element && event.target.closest("button")) return;
+                    chooseSizeProfile("custom");
+                  } : undefined}
                 >
                   <label>
                     <input
@@ -2104,6 +2089,7 @@ export default function ImageOptimizer() {
                             step="1"
                             inputMode="numeric"
                             value={displayedWidth}
+                            onFocus={() => chooseSizeProfile("custom")}
                             onChange={(event) => chooseCustomWidth(event.target.value)}
                             onBlur={finishCustomWidthInput}
                             onKeyDown={handleCustomWidthKeyDown}
@@ -2197,7 +2183,7 @@ export default function ImageOptimizer() {
               ) : null}
               {sizeScope === "all" && batchNeedsOptimization ? (
                 <button
-                  className="batch-optimize-all"
+                  className="primary-button batch-optimize-all"
                   type="button"
                   onClick={runBatchOptimization}
                 >

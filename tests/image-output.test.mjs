@@ -110,23 +110,29 @@ test("one preparation block exposes accessible exclusive scopes and no old toolb
   assert.doesNotMatch(componentSource, /Пропорции кадров|batch-crop-toolbar|useIndividualCropRatios|individualSizeSettings/);
   assert.equal(componentSource.match(/<legend>Сначала подготовьте кадр<\/legend>/g)?.length, 1);
   assert.match(componentSource, /className="processing-scope" role="group" aria-label="Режим обработки"/);
-  assert.match(componentSource, /aria-pressed=\{sizeScope === "individual"\}[\s\S]*?По отдельности/);
   assert.match(componentSource, /aria-pressed=\{sizeScope === "all"\}[\s\S]*?Для всей очереди/);
+  assert.match(componentSource, /aria-pressed=\{sizeScope === "individual"\}[\s\S]*?По отдельности/);
   assert.match(componentSource, /sizeScope === "all"\s*\? applyCropRatioToAll\(preset.ratio\)\s*: updateDraftCrop/);
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.doesNotMatch(css, /\.batch-crop-/);
   assert.match(css, /\.processing-scope button\[aria-pressed="true"\]/);
   assert.match(css, /\.processing-scope button:focus-visible/);
+  assert.doesNotMatch(componentSource, /className="source-row"/, "do not duplicate selected file under queue");
+  assert.match(componentSource, /nextItems\.length > 1 && !scopeChoiceRef\.current\) setSizeScope\("all"\)/);
+  assert.match(componentSource, /className="primary-button batch-optimize-all"/);
+  assert.match(css, /\.optimizer-stage \.batch-optimize-all \{ background: var\(--ui-accent\)/);
+  assert.match(componentSource, /onFocus=\{\(\) => chooseSizeProfile\("custom"\)\}/);
 });
 
 test("switching scope saves only the active snapshot and does not apply batch settings", () => {
   const items = [{ id: "a", customWidth: "800", qualityTier: "q65", resultSettingsKey: "committed" }, { id: "b", customWidth: "200" }];
   const context = productionFunctions(["switchProcessingScope"], {
-    working: false, sizeScope: "individual", currentBatchSnapshot: () => ({ ...items[0], customWidth: "750" }),
+    working: false, sizeScope: "individual", scopeChoiceRef: { current: false }, currentBatchSnapshot: () => ({ ...items[0], customWidth: "750" }),
     setBatchItems: update => { context.items = update(items); },
     setSizeScope: scope => { context.sizeScope = scope; }, setError() {},
   });
   context.switchProcessingScope("all");
+  assert.equal(context.scopeChoiceRef.current, true);
   assert.equal(context.sizeScope, "all");
   assert.equal(context.items[0].customWidth, "750");
   assert.equal(context.items[0].qualityTier, "q65");

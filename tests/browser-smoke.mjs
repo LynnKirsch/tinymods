@@ -704,7 +704,24 @@ async function batchScenario(page) {
     ctas: Array.from(document.querySelectorAll('.batch-action-grid button')).map(el => el.textContent.trim()),
   }));
   const initial = await state();
-  assert.equal(initial.active, 0); assert.equal(initial.scope, 'По отдельности'); assert.equal(initial.quality, 'q85');
+  assert.equal(initial.active, 0); assert.equal(initial.scope, 'Для всей очереди'); assert.equal(initial.quality, 'q85');
+  assert.equal(await page.fn(() => document.querySelector('.source-row')), null, 'no redundant selected-file row');
+  assert.equal(await page.fn(() => Array.from(document.querySelectorAll('.processing-scope button')).map(el => el.textContent.trim()).join('|')), 'Для всей очереди|По отдельности');
+  assert.equal(await page.fn(() => Number(document.querySelector('.profile-availability strong')?.textContent.match(/—\\s*(\\d+)\\s*px/)?.[1])), 960, 'common limit is the smallest original width');
+  step('batch: whole custom-size card activates prefilled shared width');
+  const initialCustomWidth = await page.fn(() => Number(document.querySelector('input[aria-label="Нужная ширина файла в пикселях"]')?.value));
+  assert.equal(initialCustomWidth, 960);
+  assert.equal(initial.profile, undefined, 'shared target is not committed before selection');
+  await page.clickExpression('document.querySelector(".is-custom-profile .custom-size-help")');
+  assert.equal((await state()).profile, 'custom', 'custom size selected by card surface click');
+  assert.equal(await page.fn(() => document.querySelector('.batch-optimize-all')?.classList.contains('primary-button')), true, 'shared CTA uses the same primary style');
+  await page.clickExpression('document.querySelector(\'input[name="profile"]:not([value="custom"])\').closest("label")');
+  await page.click('input[aria-label="Нужная ширина файла в пикселях"]');
+  assert.equal((await state()).profile, 'custom', 'focusing the numeric input selects custom without changing its value');
+  assert.equal(await page.fn(() => Number(document.querySelector('input[aria-label="Нужная ширина файла в пикселях"]')?.value)), 960);
+  await scope('По отдельности');
+  const initialIndividual = await state();
+  assert.equal(initialIndividual.scope, 'По отдельности');
   assert.equal(await page.fn(() => document.querySelector('.crop-setting-group legend')?.textContent), 'Сначала подготовьте кадр');
   assert.equal(await page.fn(() => Array.from(document.querySelectorAll('legend')).some(el => el.textContent.trim() === 'Пропорции кадров')), false);
   step('batch: individual settings stay on photo 2');
@@ -715,7 +732,7 @@ async function batchScenario(page) {
   assert.equal(current.quality, 'q65'); assert.equal(current.profile, 'custom');
   assert.equal(current.ctas.length, 1); assert.match(current.ctas[0], /Оптимизировать фото 2/i);
   await photo(0); current = await state();
-  assert.equal(current.quality, 'q85'); assert.equal(current.profile, initial.profile);
+  assert.equal(current.quality, 'q85'); assert.equal(current.profile, initialIndividual.profile);
   assert.equal(await page.fn(() => document.querySelector('.crop-ratios button[aria-pressed="true"] strong')?.textContent), 'Исходное');
   await photo(1); assert.equal((await state()).quality, 'q65');
   step('batch: one square crop and common size');
