@@ -1511,7 +1511,7 @@ test("viewing another ready target reselects its smallest format without changin
   const context = productionFunctions(names, {
     crypto, getAvailableImageProfiles, DEFAULT_ENCODER_QUALITY, calculateCropRect, createCustomProfile,
     buildTargetWidths, resolveEncoderQuality, defaultOutputSelection, outputSelectionKey, IMAGE_PROFILES,
-    DEFAULT_CROP: { aspectRatio: null, positionX: 50, positionY: 50 }, working: false,
+    DEFAULT_CROP: { aspectRatio: null, positionX: 50, positionY: 50 }, working: false, resultSizeScope: "individual",
     setError(value) { lastError = value; }, setWorking() {}, setProcessingItemId() {}, setProgress() {}, setProgressText() {},
     window: { setTimeout() {} },
     optimizeImage: async ({ profile, quality, crop, file }) => {
@@ -1646,7 +1646,7 @@ test("paired target presets survive result viewing, format selection and repeate
   const encodedWidths = [];
   const expectedQualities = [85, 80, 65, 80, 65, 65];
   context = productionFunctions(["runBatchOptimization", "chooseResultWidth", "pendingProfile", "optimizationSettingsKey", "isOptimizationCurrent"], {
-    batchItems: items, activeItemId: items[0].id, working, sizeScope: "individual", currentLimit: 2200,
+    batchItems: items, activeItemId: items[0].id, working, sizeScope: "individual", resultSizeScope: "individual", currentLimit: 2200,
     profileId: "1280-1440", customWidth: "700", customWidthAuto: false, qualityTier: "q85", customQuality: "72",
     result: items[0].result, previewWidth: 1440, previewFormat: "avif", selectedOutputKeys: [...items[0].selectedOutputKeys],
     cropEditing: false, appliedCrop: crop, draftCrop: crop, file: files[0], sourceInfo: items[0].sourceInfo,
