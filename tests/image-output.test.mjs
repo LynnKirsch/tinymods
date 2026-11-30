@@ -981,6 +981,25 @@ test("ready output width applies to all photos by default; individual mode chang
     "mixed or missing outputs do not offer a misleading shared size");
 });
 
+test("one shared ready width hides the redundant result scope, without hiding genuine size choices", () => {
+  const context = productionFunctions(["commonReadyResultWidths", "hasSingleSharedReadyWidth"], {});
+  const item = (widths) => ({
+    result: widths === null ? null : { results: widths.map((width) => ({
+      width, variants: [{ format: "webp" }],
+    })) },
+  });
+  const hidden = (items) => context.hasSingleSharedReadyWidth(items, context.commonReadyResultWidths(items));
+  assert.equal(hidden([item([1200]), item([1200]), item([1200])]), true);
+  assert.equal(hidden([item([1200]), item([1200])]), true);
+  assert.equal(hidden([item([1200])]), false, "single-photo view already has no batch scope");
+  assert.equal(hidden([item([1200, 900]), item([1200, 900])]), false, "two ready widths need a choice");
+  assert.equal(hidden([item([1200]), item([900])]), false, "no common width requires individual view");
+  assert.equal(hidden([item([1200]), item(null)]), false, "incomplete queue must not hide its scope");
+  assert.match(componentSource, /visibleBatchItems\.length > 1 && !hideResultSizeScope/);
+  assert.doesNotMatch(componentSource, /Выбранный размер применяется к готовым файлам всей очереди/);
+  assert.doesNotMatch(componentSource, /Выбранный размер применяется только к текущей фотографии/);
+});
+
 test("ready-result scope is independently controlled and defaults to all", () => {
   assert.match(componentSource, /\[resultSizeScope, setResultSizeScope\] = useState<SizeScope>\("all"\)/);
   assert.match(componentSource, /className="processing-scope result-size-scope" role="group"/);
