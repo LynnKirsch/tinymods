@@ -391,7 +391,7 @@ class Page {
   async diagnostics() {
     return { focus: await this.focusState(), targets: this.targetDiagnostics(), preview: this.lastPreview ?? null,
       editor: await this.fn(() => {
-        const input = document.querySelector('input[aria-label="Заголовок"]');
+        const input = document.querySelector(':is(input,textarea)[aria-label="Заголовок"]');
         return { headingInputPresent: Boolean(input), headingLength: input?.value.length ?? 0,
           headingMatchesExpected: input?.value === 'Smoke updated heading',
           iframes: Array.from(document.querySelectorAll('iframe')).map(el => ({
@@ -940,8 +940,8 @@ async function editorScenario(page) {
   step('load existing synthetic HTML fixture through UI');
   await page.fill('#block-1-fragment-1', source);
   await page.clickText('Загрузить код', 'document.querySelector("section[aria-label=\\"Загрузка кода\\"]")');
-  await page.wait(() => Boolean(document.querySelector('input[aria-label="Заголовок"]')), 'Content heading input');
-  const headingSelector = 'input[aria-label="Заголовок"]';
+  await page.wait(() => Boolean(document.querySelector(':is(input,textarea)[aria-label="Заголовок"]')), 'Content heading input');
+  const headingSelector = ':is(input,textarea)[aria-label="Заголовок"]';
   await actionState(1, false, false);
   await page.fill(headingSelector, 'Sample card one');
   await actionState(1, false, false);
@@ -1129,10 +1129,47 @@ async function editorScenario(page) {
   await page.clickText('Загрузить другой код', 'document.querySelector("#block-1-fragment-1").parentElement');
   await page.fill('#block-1-fragment-1', originalComposite);
   await page.clickText('Загрузить код', 'document.querySelector("#block-1-fragment-1").parentElement');
-  await page.wait(() => Boolean(document.querySelector('input[aria-label="Заголовок"]')), 'Composite heading control');
-  await page.fill('input[aria-label="Заголовок"]', replacement);
+  await page.wait(() => Boolean(document.querySelector(':is(input,textarea)[aria-label="Заголовок"]')), 'Composite heading control');
+  step('keep the same focused text control across the compact/multiline threshold');
+  const compositeSelector = ':is(input,textarea)[aria-label="Заголовок"]';
+  await page.click(compositeSelector);
+  await page.fn(selector => { window.__smokeHeadingControl = document.querySelector(selector); }, compositeSelector);
+  const assertHeadingFocus = async (expected, caret = expected.length) => {
+    assert.deepEqual(await page.fn(selector => {
+      const field = document.querySelector(selector);
+      return { same: field === window.__smokeHeadingControl, focused: document.activeElement === field,
+        value: field?.value, start: field?.selectionStart, end: field?.selectionEnd };
+    }, compositeSelector), { same: true, focused: true, value: expected, start: caret, end: caret },
+    'Typing retains the original DOM control, focus and caret');
+  };
+  await page.key('a', 2);
+  const longHeading = 'Инструменты '.repeat(8).trim();
+  await page.send('Input.insertText', { text: longHeading });
+  await assertHeadingFocus(longHeading);
+  await page.key('a', 2);
+  await page.send('Input.insertText', { text: replacement[0] });
+  await assertHeadingFocus(replacement[0]);
+  await until(async () => {
+    const rendered = await page.evaluatePreview('document.querySelector(".hero-title")?.textContent');
+    return rendered?.trim() === replacement[0];
+  }, 'Preview updates after the first typed character');
+  await assertHeadingFocus(replacement[0]);
+  for (let i = 1; i < replacement.length; i++) {
+    await page.send('Input.insertText', { text: replacement[i] });
+    await assertHeadingFocus(replacement.slice(0, i + 1));
+  }
+  await page.fn(selector => {
+    document.querySelector(selector).setSelectionRange(1, 1);
+  }, compositeSelector);
+  await page.send('Input.insertText', { text: 'X' });
+  await assertHeadingFocus(replacement[0] + 'X' + replacement.slice(1), 2);
+  await page.key('a', 2);
+  await page.send('Input.insertText', { text: replacement });
+  await assertHeadingFocus(replacement);
+  await page.key('Tab');
+  await page.fn(() => { delete window.__smokeHeadingControl; });
   await actionState(1, true, true);
-  assert.equal(await page.fn(() => Boolean(document.querySelector('[data-content-scroll] input[aria-label="Заголовок"][aria-invalid="true"]'))),
+  assert.equal(await page.fn(() => Boolean(document.querySelector('[data-content-scroll] :is(input,textarea)[aria-label="Заголовок"][aria-invalid="true"]'))),
     false, 'whole title replacement is accepted');
   await until(async () => {
     const rendered = await page.evaluatePreview('document.querySelector(".hero-title")?.textContent');
@@ -1381,7 +1418,7 @@ async function editorLogicalGroupsScenario(page) {
   }, 'Mobile Preview reorders cards');
   await selectInPreview('#grove-front h3');
   await selected('Лицевая сторона', 'Grove front');
-  await page.fill('[data-logical-group] [data-selected-field] input', 'Renamed grove');
+  await page.fill('[data-logical-group] [data-selected-field] :is(input,textarea)', 'Renamed grove');
   await page.wait(() => [...document.querySelectorAll('[data-logical-group][open] > summary span')].some(el => el.textContent === 'Renamed grove'), 'Open card keeps its state after rename');
   await page.clickText('+ ДОБАВИТЬ БЛОК');
   const otherBlock = await page.wait(() => document.querySelectorAll('textarea[id$="-fragment-1"]')[1]?.id.split('-')[1],

@@ -980,7 +980,7 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
     const simplifiesFormatting = compositeEditSimplifiesFormatting(entity, value);
     const issue = compositeError ? { message: compositeError } : blockingValidationIssueByEntityId.get(entity.id);
     const descriptionId = hasLengthWarning || issue ? `${inputId}-description` : undefined;
-    const shortText = entity.kind === "text" && isShortTextValue(value);
+    const shortText = isShortTextValue(value);
 
     return (
       <div
@@ -995,12 +995,14 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
         onMouseEnter={() => focusEntity(entity.id)}
       >
         {options.hideLabel ? null : <label htmlFor={inputId}>{label}</label>}
-        {entity.kind === "text" && !shortText ? (
+        {/* Keep the same DOM control when text crosses the compact/multiline threshold. */}
+        {entity.kind === "text" ? (
           <textarea
             id={inputId}
+            className={shortText ? styles.compactTextControl : undefined}
             aria-label={label}
             value={value}
-            rows={textAreaRows(value)}
+            rows={shortText ? 1 : textAreaRows(value)}
             onChange={(event) => updateValue(entity, event.target.value)}
             aria-invalid={issue ? true : undefined}
             aria-describedby={descriptionId}

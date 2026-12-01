@@ -1043,6 +1043,11 @@
   line-height: 1.45;
 }
 
+.lineField textarea.compactTextControl {
+  min-height: 38px;
+  resize: none;
+}
+
 .fieldFooter {
   min-height: 18px;
   margin-top: 5px;
