@@ -5,6 +5,7 @@ import Image from "next/image";
 import { withBasePath } from "../../lib/site-url";
 import { useState, type MouseEvent } from "react";
 import ServiceHelpDrawer from "./ServiceHelpDrawer";
+import InstructionVideo from "./InstructionVideo";
 import type { HelpBlock, ServiceHelpContent } from "../../lib/service-help-content";
 import { usePathname } from "next/navigation";
 import {
@@ -86,6 +87,7 @@ function emphasis(text: string) {
 
 function InstructionBlocks({ blocks }: { blocks: HelpBlock[] }) {
   return blocks.map((block, index) => {
+    if (block.kind === "video") return <InstructionVideo key={index} {...block} />;
     if (block.kind === "heading") return <h3 key={index}>{emphasis(block.text)}</h3>;
     if (block.kind === "subheading") return <h4 key={index}>{emphasis(block.text)}</h4>;
     if (block.kind === "list") {

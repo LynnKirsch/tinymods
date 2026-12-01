@@ -1243,6 +1243,72 @@ async function editorScenario(page) {
   return { previewWidths: [390, 1440], actionWidths, clipboardCharacters: copied.length, canonical };
 }
 
+async function checkTutorialVideo(page) {
+  step('instruction video / local poster / play pause ended / nested dialog');
+  const trigger = 'nav[aria-label="Сервисы Tinymods"] [aria-label="Справка текущего инструмента"] button:first-child';
+  await page.click(trigger);
+  await page.wait(() => Boolean(document.querySelector('[data-instruction-video] video')), 'Tutorial video in instruction');
+  const inline = '[data-instruction-video] > [data-instruction-player]';
+  const modal = 'dialog[data-instruction-video-dialog][open]';
+  await page.fn(selector => document.querySelector(selector).scrollIntoView({ block: 'center' }), inline);
+  assert.equal(await page.fn(selector => {
+    const player = document.querySelector(selector);
+    const video = player.querySelector('video');
+    const panel = player.parentElement.parentElement;
+    return !video.hasAttribute('src') && !video.loop && !video.autoplay &&
+      video.getAttribute('poster').endsWith('/help/tilda-image-link-poster.webp') &&
+      player.getBoundingClientRect().width < panel.clientWidth;
+  }, inline), true);
+  // Real playback using the existing synthetic clip, without external traffic in CI.
+  await page.fn(encoded => {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
+    const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0))], { type: 'video/mp4' }));
+    window.__tutorialTestUrl = url;
+    window.__tutorialSrcDescriptor = descriptor;
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+      ...descriptor,
+      set(value) {
+        if (value.includes('tinymods-tilda-tutorial-1.mp4')) {
+          this.addEventListener('loadedmetadata', () => { this.playbackRate = .25; }, { once: true });
+          return descriptor.set.call(this, url);
+        }
+        return descriptor.set.call(this, value);
+      },
+    });
+  }, smokeClip.toString('base64'));
+  await page.click(inline + ' button[aria-label="Воспроизвести видео"]');
+  await page.wait(() => document.querySelector('[data-instruction-video] > [data-instruction-player]')?.dataset.playing === 'true', 'Tutorial plays on click');
+  await page.fn(selector => document.querySelector(selector + ' button').click(), inline);
+  await page.wait(() => document.querySelector('[data-instruction-video] > [data-instruction-player] video')?.paused, 'Tutorial pauses');
+  await page.fn(selector => document.querySelector(selector + ' button').click(), inline);
+  await page.wait(() => document.querySelector('[data-instruction-video] > [data-instruction-player] video')?.ended, 'Tutorial ends without looping');
+  await page.wait(() => Boolean(document.querySelector('[data-instruction-video] > [data-instruction-player] button[aria-label="Воспроизвести видео"]')), 'Play icon returns at end');
+  await page.fn(() => [...document.querySelectorAll('[data-instruction-video] > button')][0].click());
+  await page.wait(() => Boolean(document.querySelector('dialog[data-instruction-video-dialog]:modal')), 'Separate centered modal');
+  assert.equal(await page.fn(selector => {
+    const dialog = document.querySelector(selector);
+    const rect = dialog.getBoundingClientRect();
+    const video = dialog.querySelector('video').getBoundingClientRect();
+    return Math.abs(rect.width - video.width) <= 1 && Math.abs(rect.height - video.height) <= 1 &&
+      Math.abs(rect.x + rect.width / 2 - document.documentElement.clientWidth / 2) <= 2 &&
+      Math.abs(rect.y + rect.height / 2 - document.documentElement.clientHeight / 2) <= 2 &&
+      !dialog.querySelector('video').hasAttribute('src');
+  }, modal), true, 'Modal tightly fits video and does not autoplay');
+  await page.click(modal + ' button[aria-label="Воспроизвести видео"]');
+  await page.wait(() => document.querySelector('dialog[data-instruction-video-dialog] [data-instruction-player]')?.dataset.playing === 'true', 'Modal video plays');
+  await page.click(modal + ' button[aria-label="Закрыть видео"]');
+  await page.wait(() => !document.querySelector('dialog[data-instruction-video-dialog]'), 'Video modal closes');
+  assert.equal(await page.fn(() => Boolean(document.querySelector('#service-help-panel:modal'))), true, 'Instruction remains open');
+  await page.fn(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', window.__tutorialSrcDescriptor);
+    URL.revokeObjectURL(window.__tutorialTestUrl);
+    delete window.__tutorialSrcDescriptor;
+    delete window.__tutorialTestUrl;
+  });
+  await page.click('#service-help-panel button[aria-label="Закрыть справку"]');
+  await page.wait(() => !document.querySelector('#service-help-panel'), 'Instruction closes');
+}
+
 async function shellScenario(page) {
   await page.navigate('/');
   await page.wait(() => Boolean(document.querySelector('.dropzone')), 'Optimizer hydrated');
@@ -1253,6 +1319,7 @@ async function shellScenario(page) {
   await page.wait(() => location.pathname.replace(/\/$/, '') === '/html-content-editor' &&
     Boolean(document.querySelector('#block-1-fragment-1')), 'client navigation to Editor');
   await checkHelp(page);
+  await checkTutorialVideo(page);
   await page.click('nav[aria-label="Сервисы Tinymods"] a[href="/"]:not([aria-label])');
   await page.wait(() => location.pathname === '/' && Boolean(document.querySelector('.dropzone')), 'client navigation back to Optimizer');
   await checkHelp(page);

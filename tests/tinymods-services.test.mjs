@@ -39,6 +39,7 @@ function renderShellComponent(source, pathname, { reducedMotion = false, onServi
     },
     "./GlobalServiceTabs": { __esModule: true, default: "GlobalServiceTabs" },
     "./ServiceHelpDrawer": { __esModule: true, default: "ServiceHelpDrawer" },
+    "./InstructionVideo": { __esModule: true, default: "InstructionVideo" },
     "./TinymodsToolsShell.module.css": {
       __esModule: true,
       default: new Proxy({}, { get: (_, name) => name }),
@@ -234,7 +235,21 @@ test("build-time help uses the prepared docs and shares the exact FAQ source wit
   assert.ok(help["image-optimizer"].faq.length > 0);
   const client = tabsSource + curtainSource + readFileSync(new URL("ServiceHelpDrawer.tsx", shellUrl), "utf8");
   assert.doesNotMatch(client, /node:fs|readFile\(|fetch\(|dangerouslySetInnerHTML/);
-  assert.equal(help["html-content-editor"].instruction.filter(block => block.kind === "heading").length, 11);
+  const editorBlocks = help["html-content-editor"].instruction;
+  assert.equal(editorBlocks.filter(block => block.kind === "heading").length, 12);
+  const numbered = editorBlocks.filter(block => block.kind === "heading" && /^\d+\./.test(block.text));
+  assert.deepEqual(numbered.map(block => Number(block.text.split(".")[0])), Array.from({ length: 11 }, (_, i) => i + 1));
+  const videoIndex = editorBlocks.findIndex(block => block.kind === "video");
+  assert.equal(editorBlocks[videoIndex - 2].text, "7. Как загрузить изображение в Tilda и получить ссылку");
+  assert.equal(editorBlocks[videoIndex - 1].text, "Ссылку на изображение можно вставить в любой код");
+  assert.equal(editorBlocks[videoIndex + 1].text, "8. Предпросмотр справа");
+  assert.equal(editorBlocks[videoIndex].poster, "/help/tilda-image-link-poster.webp");
+  assert.equal(new URL(editorBlocks[videoIndex].source).searchParams.get("raw"), "1");
+  const poster = readFileSync(new URL("../public/help/tilda-image-link-poster.webp", import.meta.url));
+  assert.equal(poster.toString("ascii", 0, 4), "RIFF");
+  assert.equal(poster.toString("ascii", 8, 12), "WEBP");
+  assert.equal(help["image-optimizer"].instruction.some(block => block.kind === "video"), false);
+  assert.ok(combined.includes(readFileSync(new URL("../OPTIMA-HTML-EDITOR-INSTRUCTION.md", import.meta.url), "utf8").trim()));
 });
 
 test("help buttons open the current service content without navigation or replacing tool children", async () => {
