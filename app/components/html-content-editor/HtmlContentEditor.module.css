@@ -501,6 +501,61 @@
   color: var(--ui-text-primary);
 }
 
+.copySuccessDialog {
+  box-sizing: border-box;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 44px 28px 30px;
+  overflow: auto;
+  border: 1px solid var(--ui-border-soft);
+  border-radius: var(--ui-radius-xl);
+  background: var(--ui-surface-1);
+  color: var(--ui-text-primary);
+  box-shadow: var(--ui-shadow-md);
+  font-family: var(--ui-font-family);
+  text-align: center;
+}
+.copySuccessDialog::backdrop {
+  background: color-mix(in srgb, var(--ui-text-primary) 35%, transparent);
+}
+.copySuccessDialog h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: var(--ui-weight-heading);
+  line-height: 1.4;
+}
+.copySuccessDialog p {
+  margin: 12px 0 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-14);
+  line-height: 1.55;
+}
+.copySuccessClose {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-md);
+  background: transparent;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+.copySuccessClose svg { width: 20px; height: 20px; }
+.copySuccessClose:hover {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+.copySuccessClose:focus-visible {
+  outline: 3px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
 .codeModal {
   position: relative;
   z-index: 1;

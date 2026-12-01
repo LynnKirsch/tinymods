@@ -909,6 +909,14 @@ async function editorScenario(page) {
     ] });
   }
   const feedback = block => page.fn(selector => document.querySelector(selector + ' [role="status"]').textContent, actions(block));
+  const copyDialog = 'dialog[aria-labelledby="copy-success-title"]';
+  const closeCopyDialog = async block => {
+    await page.wait(() => Boolean(document.querySelector('dialog[aria-labelledby="copy-success-title"]:modal')), 'Successful Clipboard API opens modal');
+    await actionState(block, false, true);
+    await page.click(copyDialog + ' button[aria-label="Закрыть подтверждение копирования"]');
+    await page.wait(() => !document.querySelector('dialog[aria-labelledby="copy-success-title"]'), 'Copy dialog closes explicitly');
+    await actionState(block, false, true);
+  };
   await page.wait(() => Boolean(document.querySelector('[aria-labelledby="block-1-code-actions-label"]')), 'Preview code actions rendered');
   await actionState(1, false, false);
 
@@ -1059,12 +1067,23 @@ async function editorScenario(page) {
   }));
   await clickAction(1, copyLabel);
   await until(async () => (await feedback(1)) === 'Не удалось скопировать код.', 'Rejected Clipboard API has no success confirmation');
+  assert.equal(await page.fn(selector => Boolean(document.querySelector(selector)), copyDialog), false);
+  await actionState(1, true, true);
   await page.fn(() => { delete navigator.clipboard.writeText; });
   await clickAction(1, copyLabel);
-  await until(async () => (await feedback(1)) === 'СКОПИРОВАНО', 'Successful Clipboard API has confirmation');
-  assert.equal(await page.fn(() => [...document.querySelectorAll('button,[role="status"]')]
-    .filter(element => element.textContent.trim() === 'СКОПИРОВАНО').length), 1, 'Confirmation appears once');
-  await actionState(1, true, true);
+  await page.wait(() => Boolean(document.querySelector('dialog[aria-labelledby="copy-success-title"]:modal')), 'Successful copy displays a modal');
+  await actionState(1, false, true);
+  await delay(2200);
+  assert.deepEqual(await page.fn(selector => {
+    const dialog = document.querySelector(selector);
+    const rect = dialog.getBoundingClientRect();
+    return { count: document.querySelectorAll(selector).length, title: dialog.querySelector('h2').textContent,
+      description: dialog.querySelector('p').textContent,
+      centered: Math.abs(rect.x + rect.width / 2 - innerWidth / 2) <= 2 && Math.abs(rect.y + rect.height / 2 - innerHeight / 2) <= 2,
+      compact: rect.width <= 420 && rect.width < innerWidth };
+  }, copyDialog), { count: 1, title: 'Ваш изменённый код скопирован в буфер обмена.',
+    description: 'Перейдите на страницу редактора сайта и вставьте код в нужный блок.', centered: true, compact: true });
+  await closeCopyDialog(1);
   const copied = await until(async () => {
     const text = await page.evaluate('navigator.clipboard.readText()');
     return text.includes('Smoke updated heading') ? text : null;
@@ -1076,10 +1095,10 @@ async function editorScenario(page) {
   const canonical = await page.fn(() => document.querySelector('link[rel="canonical"]')?.href);
   assert.match(canonical, /^https:\/\/tinymods\.ru\/html-content-editor\/?$/);
   step('test edited media, reset and copy per block');
-  await clickAction(1, copyLabel);
-  await until(async () => (await feedback(1)) === 'СКОПИРОВАНО', 'Copy confirmation before further editing');
+  await actionState(1, false, true);
   await page.fill(headingSelector, 'Smoke edited again');
-  assert.equal(await feedback(1), '', 'Editing clears the previous copy confirmation');
+  await actionState(1, true, true);
+  assert.equal(await feedback(1), '', 'Editing clears the previous copy feedback');
 
   await page.clickText('+ ДОБАВИТЬ БЛОК');
   const webp = await page.fn(() => document.createElement('canvas').toDataURL('image/webp'));
@@ -1095,7 +1114,7 @@ async function editorScenario(page) {
   await actionState(2, true, true);
   await clickAction(2, copyLabel);
   await until(async () => (await page.evaluate('navigator.clipboard.readText()')) === secondSource.replace('Smoke ALT', 'Changed ALT'), 'Copy targets block 2 only');
-  await until(async () => (await feedback(2)) === 'СКОПИРОВАНО', 'Block 2 has its own copy confirmation');
+  await closeCopyDialog(2);
   await clickAction(2, 'Сбросить');
   await actionState(2, false, false);
   assert.equal(await feedback(2), '', 'Reset clears the previous copy confirmation');
@@ -1105,6 +1124,7 @@ async function editorScenario(page) {
   await actionState(2, true, true);
   await clickAction(2, copyLabel);
   await until(async () => (await page.evaluate('navigator.clipboard.readText()')) === secondSource.replace(webp, portrait), 'Image URL edit exports only the changed URL');
+  await closeCopyDialog(2);
   await page.clickExpression('document.querySelector(' + JSON.stringify(secondImage) + ').parentElement.querySelector(' + JSON.stringify('button[aria-label="Очистить медиа"]') + ')');
   await actionState(2, false, true);
   assert.equal(await page.fn(selector => document.querySelector(selector).getAttribute('aria-invalid'), secondImage), 'true');
@@ -1180,6 +1200,7 @@ async function editorScenario(page) {
   await clickAction(1, copyLabel);
   const expectedCopy = '<section id="smoke-block"><h1 class="hero-title">' + replacement + '</h1><p>Другой текст</p></section>';
   await until(async () => (await page.evaluate('navigator.clipboard.readText()')) === expectedCopy, 'Copied block contains new heading');
+  await closeCopyDialog(1);
   await clickAction(1, 'Сбросить');
   await actionState(1, false, false);
   await until(async () => (await page.evaluatePreview('document.querySelector(".hero-title")?.textContent'))?.includes('Маленькие'),
@@ -1431,6 +1452,9 @@ async function editorLogicalGroupsScenario(page) {
   });
   await page.clickText('СКОПИРОВАТЬ КОД БЛОКА', actions(1));
   await until(async () => (await page.evaluate('navigator.clipboard.readText()')) === source.replace('Grove front', 'Renamed grove'), 'Copy preserves the exact edited block');
+  await page.wait(() => Boolean(document.querySelector('dialog[aria-labelledby="copy-success-title"]:modal')), 'Logical group copy modal opens');
+  await page.click('dialog[aria-labelledby="copy-success-title"] button[aria-label="Закрыть подтверждение копирования"]');
+  await page.wait(() => !document.querySelector('dialog[aria-labelledby="copy-success-title"]'), 'Logical group copy modal closes');
   await page.clickText('Сбросить', actions(1));
   assert.equal(await page.fn(selector => document.querySelector(selector).value, independentTitle), 'Independent edit');
   assert.equal(await page.fn(() => document.querySelector('[aria-labelledby="block-1-code-actions-label"] button').disabled), true);

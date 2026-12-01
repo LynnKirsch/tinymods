@@ -501,6 +501,30 @@ function VideoModal({ entry, trigger, onClose }: { entry: VideoPreviewEntry; tri
   </div>, document.body);
 }
 
+function CopySuccessDialog({ onClose }: { onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => { if (dialog.open) dialog.close(); };
+  }, []);
+  return createPortal(
+    <dialog ref={dialogRef} className={styles.copySuccessDialog} data-ui-theme="editor"
+      aria-labelledby="copy-success-title" aria-describedby="copy-success-description"
+      onCancel={event => event.preventDefault()}>
+      <button type="button" className={styles.copySuccessClose} aria-label="Закрыть подтверждение копирования" onClick={onClose}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <path d="m6 6 12 12M18 6 6 18" />
+        </svg>
+      </button>
+      <h2 id="copy-success-title">Ваш изменённый код скопирован в буфер обмена.</h2>
+      <p id="copy-success-description">Перейдите на страницу редактора сайта и вставьте код в нужный блок.</p>
+    </dialog>,
+    document.body,
+  );
+}
+
 function IntrinsicImagePreview({ source, video }: { source: string; video: boolean }) {
   const [metadata, setMetadata] = useState<ImageMetadata>();
   const allowed = canPreviewImage(source);
@@ -553,11 +577,10 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
   const [copyFeedback, setCopyFeedback] = useState<{ block: BlockSource; message: string } | null>(null);
   const copyRequest = useRef(0);
   const copyMessage = copyFeedback?.block === block ? copyFeedback.message : "";
-  useEffect(() => {
-    if (copyMessage !== "СКОПИРОВАНО") return;
-    const timer = setTimeout(() => setCopyFeedback(null), 1800);
-    return () => clearTimeout(timer);
-  }, [copyFeedback, copyMessage]);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [copyDialogOpen, setCopyDialogOpen] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
+  const resetButtonRef = useRef<HTMLButtonElement | null>(null);
   const source = assembleBlock(block).source;
   const values = useMemo(() => Object.fromEntries(Object.entries(block.values).map(([key,value]) => [key.slice(block.id.length+2),value])), [block.id, block.values]);
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
@@ -689,17 +712,31 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
   );
   const hasChanges = isBlockContentDirty(block);
   const hasInvalidContent = blockHasInvalidContent(block);
+  const copyIsCurrent = copiedCode !== null && hasChanges && !hasInvalidContent &&
+    blockingValidationIssues.length === 0 && exportBlock(block) === copiedCode;
+  const copyDisabled = !hasChanges || hasInvalidContent || blockingValidationIssues.length > 0 ||
+    isCopying || copyDialogOpen || copyIsCurrent;
   async function copyBlockCode() {
-    if (!hasChanges || hasInvalidContent || blockingValidationIssues.length) return;
+    if (copyDisabled) return;
     const request = ++copyRequest.current;
     setCopyFeedback(null);
-    let message = "СКОПИРОВАНО";
+    setIsCopying(true);
     try {
-      await navigator.clipboard.writeText(exportBlock(block));
+      const code = exportBlock(block);
+      await navigator.clipboard.writeText(code);
+      if (request === copyRequest.current) {
+        setCopiedCode(code);
+        setCopyDialogOpen(true);
+      }
     } catch {
-      message = "Не удалось скопировать код.";
+      if (request === copyRequest.current) setCopyFeedback({ block, message: "Не удалось скопировать код." });
+    } finally {
+      if (request === copyRequest.current) setIsCopying(false);
     }
-    if (request === copyRequest.current) setCopyFeedback({ block, message });
+  }
+  function closeCopyDialog() {
+    setCopyDialogOpen(false);
+    requestAnimationFrame(() => resetButtonRef.current?.focus({ preventScroll: true }));
   }
   function updateValue(entity: EditableEntity, value: string) {
     const key = editorEntityKey(block.id, entity.id);
@@ -713,7 +750,7 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
     } else delete nextValues[`${key}::valid`];
     onChange({ ...block, values: nextValues });
   }
-  function resetChanges() { copyRequest.current++; setCopyFeedback(null); onChange({ ...block, fragments: block.fragments.map(fragment => ({ ...fragment, source: fragment.originalSource, draft: fragment.originalSource })), values: {} }); }
+  function resetChanges() { copyRequest.current++; setCopyFeedback(null); setCopiedCode(null); setCopyDialogOpen(false); setIsCopying(false); onChange({ ...block, fragments: block.fragments.map(fragment => ({ ...fragment, source: fragment.originalSource, draft: fragment.originalSource })), values: {} }); }
   function focusEntity(entityId: string) { const entityIndex = extraction.entities.findIndex(entity => entity.id === entityId); if (entityIndex >= 0) send({ type: "highlight", markerIds: ["block-" + (index+1) + "-tm-" + (entityIndex+1)] }); }
   function scrollContentGroupIntoView(groupId: string, field?: HTMLElement | null) {
     requestAnimationFrame(() => {
@@ -1225,16 +1262,18 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
           {codeActionsTarget ? createPortal(
             <div className={styles.contentActions} role="group" aria-labelledby={block.id + "-code-actions-label"}>
               <strong id={block.id + "-code-actions-label"}>Блок {index + 1}</strong>
-              <button type="button" className={styles.primaryButton} disabled={!hasChanges || hasInvalidContent || blockingValidationIssues.length > 0} onClick={copyBlockCode}>
+              <button type="button" className={styles.primaryButton} disabled={copyDisabled} onClick={copyBlockCode}>
                 СКОПИРОВАТЬ КОД БЛОКА
               </button>
-              <button type="button" className={styles.secondaryButton} onClick={resetChanges} disabled={!hasChanges && !hasInvalidContent}>
+              <button ref={resetButtonRef} type="button" className={styles.secondaryButton} onClick={resetChanges} disabled={!hasChanges && !hasInvalidContent}>
                 Сбросить
               </button>
               <span role="status" className={styles.copyFeedback}>{copyMessage}</span>
             </div>,
             codeActionsTarget,
           ) : null}
+
+          {copyDialogOpen ? <CopySuccessDialog onClose={closeCopyDialog} /> : null}
 
           {!hasSource ? (
             <p className={styles.emptyState}>
