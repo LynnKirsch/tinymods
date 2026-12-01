@@ -62,7 +62,14 @@ export function createLiveSliderNavigation(document: Document, groups: SliderGro
     const geometry = scrollGeometry(group);
     if (geometry) index = Math.min(index, geometry.maxIndex);
     if (geometry && Math.abs(geometry.stops[index] - geometry.viewport.scrollLeft) <= 2) return;
-    // Prefer the user's own controls; this avoids a second slider state machine.
+    // A confirmed horizontal media gallery has real scroll positions. Editor navigation
+    // can reach the requested card even without JS or when native controls move only one step.
+    if (geometry && group.mediaOnly && typeof geometry.viewport.scrollTo === "function") {
+      geometry.viewport.scrollTo({ left: geometry.stops[index], behavior: "instant" });
+      indices.set(id, index);
+      return;
+    }
+    // Prefer the user's own controls for other widgets; avoid a second state machine.
     const direct = ownControl(root, `[data-go-to="${index}"], [data-slide-to="${index}"], [data-slide="${index}"]`);
     if (direct) { direct.click(); indices.set(id, index); return; }
     const forward = geometry ? geometry.stops[index] > geometry.viewport.scrollLeft : index > activeIndex(group);
@@ -101,6 +108,49 @@ export function createLiveSliderNavigation(document: Document, groups: SliderGro
       const state = navigationState(group);
       return [{ widgetGroupId: group.id, top: (bounds.top + bounds.bottom) / 2, index: state.index, count: group.slides.length, canPrev: state.canPrev, canNext: state.canNext }];
     });
+  }
+  // Native media-gallery buttons may have no listener when additional JS is not yet
+  // loaded, or calculate a target that does not move the viewport. Observe first;
+  // only recover an unchanged horizontal viewport, never cancel a native click.
+  const pending = new Map<string, number>();
+  const view = document.defaultView;
+  function beforeNativeClick(event: MouseEvent) {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const button = target.closest<HTMLElement>("button, [role=button]");
+    if (!button || button.matches(":disabled, [aria-disabled=true]") || button.closest("[data-tinymods-slider-slide]")) return;
+    const root = button.closest("[data-tinymods-slider-root]");
+    const group = groups.find(candidate => candidate.mediaOnly && rootFor(candidate) === root);
+    if (!group || !view) return;
+    const label = button.getAttribute("aria-label") ?? "";
+    const classes = button.getAttribute("class") ?? "";
+    const previous = button.matches("[data-prev], [data-slider-prev]") ||
+      /(?:^|[-_:\s])(?:prev|previous)(?:$|[-_:\s])/i.test(classes) || /^(?:previous|prev|предыдущ)/i.test(label);
+    const next = button.matches("[data-next], [data-slider-next]") ||
+      /(?:^|[-_:\s])next(?:$|[-_:\s])/i.test(classes) || /^(?:next|следующ)/i.test(label);
+    if (previous === next) return;
+    const geometry = scrollGeometry(group);
+    if (!geometry || !(next ? geometry.canNext : geometry.canPrev)) return;
+    const left = geometry.viewport.scrollLeft;
+    const index = Math.min(geometry.maxIndex, Math.max(0, geometry.index + (next ? 1 : -1)));
+    const old = pending.get(group.id);
+    if (old !== undefined) view.clearTimeout(old);
+    pending.set(group.id, view.setTimeout(() => {
+      pending.delete(group.id);
+      if (Math.abs(geometry.viewport.scrollLeft - left) > 2) return;
+      const latest = scrollGeometry(group);
+      if (latest && latest.viewport === geometry.viewport) {
+        latest.viewport.scrollTo({ left: latest.stops[Math.min(index, latest.maxIndex)], behavior: "smooth" });
+      }
+    }, 240));
+  }
+  if (groups.some(group => group.mediaOnly) && view && typeof document.addEventListener === "function") {
+    document.addEventListener("click", beforeNativeClick, true);
+    view.addEventListener("pagehide", () => {
+      document.removeEventListener("click", beforeNativeClick, true);
+      for (const timer of pending.values()) view.clearTimeout(timer);
+      pending.clear();
+    }, { once: true });
   }
   return { goToSlide, positions };
 }

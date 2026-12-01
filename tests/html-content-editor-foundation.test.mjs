@@ -2038,7 +2038,7 @@ test("video story Content selection maps fields to the stable Video ID and only 
   assert.ok(source.includes("...extractEditableEntitiesWithVideoStories(source)"));
   assert.ok(source.includes("function composeVideoStories("));
   assert.ok(source.includes("for (const [imageEntityId, videoEntityId] of videoStoryByImageEntityId)"));
-  assert.ok(source.includes("const storyVideoId = videoStoryEntityByEntityId.get(entity.id)"));
+  assert.ok(source.includes("const storyVideoId = allVideoStoryEntityByEntityId.get(entity.id)"));
   assert.ok(source.includes("onClick={() => onSelectVideo(block.id, story.id)}"));
   assert.ok(source.includes("{renderImageGroupContent(story.video"));
   assert.ok(source.includes(".map((group) => renderImageGroupContent(group, `story-${story.id}`, { storyField: true }))"));
