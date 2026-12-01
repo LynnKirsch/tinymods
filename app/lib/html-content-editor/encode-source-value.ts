@@ -130,9 +130,8 @@ export function compositeEditError(entity: EditableEntity, value: string): strin
   catch { return COMPOSITE_EDIT_MESSAGE; }
 }
 
-export function createEditableEntityPatches(entity: EditableEntity, value: string): SourcePatch[] {
-  if (value === entity.displayValue) return [];
-  if (!entity.composite) return [createEditableEntityPatch(entity, value)];
+function createCompositeSegmentPatches(entity: EditableEntity, value: string): SourcePatch[] {
+  if (!entity.composite) throw new Error(COMPOSITE_EDIT_MESSAGE);
   if (value.split("\n").length !== entity.displayValue.split("\n").length) throw new Error(COMPOSITE_EDIT_MESSAGE);
   let offset = 0;
   const segments = entity.composite.segments.map(segment => {
@@ -163,4 +162,37 @@ export function createEditableEntityPatches(entity: EditableEntity, value: strin
     const trailing = /\s$/.test(segment.displayValue) || !raw.trim() ? "" : raw.match(/\s*$/)?.[0] ?? "";
     return [{ ...segment.range, replacement: leading + encodeEditableEntityValue(entity, next) + trailing }];
   });
+}
+
+// A broad rewrite of a heading can cross inline formatting or a forced line break.
+// Keep ordinary segment-local edits byte-for-byte unchanged; simplify the heading
+// only for a substantial rewrite, never for small boundary insertions.
+function isBroadCompositeRewrite(entity: EditableEntity, value: string) {
+  if (!entity.composite || value.includes("\n") || entity.rawValue.includes("<!--")) return false;
+  const original = entity.displayValue;
+  let prefix = 0;
+  while (prefix < original.length && prefix < value.length && original[prefix] === value[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < original.length - prefix && suffix < value.length - prefix &&
+    original[original.length - suffix - 1] === value[value.length - suffix - 1]) suffix++;
+  return original.length - prefix - suffix >= Math.max(6, Math.ceil(original.length * 0.6));
+}
+
+export function createEditableEntityPatches(entity: EditableEntity, value: string): SourcePatch[] {
+  if (value === entity.displayValue) return [];
+  if (!entity.composite) return [createEditableEntityPatch(entity, value)];
+  try {
+    return createCompositeSegmentPatches(entity, value);
+  } catch (error) {
+    if (!isBroadCompositeRewrite(entity, value)) throw error;
+    // Replace only this element's inner HTML; its opening tag, attributes,
+    // external styles, sibling nodes, scripts and comments stay untouched.
+    return [{ ...entity.range, replacement: encodeEditableEntityValue(entity, value) }];
+  }
+}
+
+export function compositeEditSimplifiesFormatting(entity: EditableEntity, value: string) {
+  if (!entity.composite || value === entity.displayValue || !isBroadCompositeRewrite(entity, value)) return false;
+  try { createCompositeSegmentPatches(entity, value); return false; }
+  catch { return true; }
 }

@@ -6,6 +6,7 @@ import {
   createEditableEntityPatch,
   createEditableEntityPatches,
   compositeEditError,
+  compositeEditSimplifiesFormatting,
   encodeEditableEntityValue,
 } from "../app/lib/html-content-editor/encode-source-value.ts";
 import { extractEditableEntities } from "../app/lib/html-content-editor/extract-editable-entities.ts";
@@ -1907,6 +1908,33 @@ test("composite entities and Unicode retain untouched source and escape changed 
   assert.equal(compositeEditError(entity, entity.displayValue), null);
   assert.deepEqual(createEditableEntityPatches(entity, entity.displayValue), []);
   assert.equal(extractEditableEntities('<p>&#38;lt; <span>&amp;gt;</span></p>')[0].displayValue, '&lt; &gt;');
+});
+
+test("full composite heading replacement updates text and copyable markup", () => {
+  const source = '<section><h1 class="hero-title"><strong>Маленькие инструменты</strong> для <span class="accent">больших идей</span></h1><p>Другой текст</p></section>';
+  const entity = extractEditableEntities(source).find(item => item.kind === "text" && item.composite);
+  assert.ok(entity);
+  const replacement = "Инструменты для разработчиков";
+  assert.equal(compositeEditError(entity, replacement), null);
+  assert.equal(compositeEditSimplifiesFormatting(entity, replacement), true);
+  assert.equal(applySourcePatches(source, createEditableEntityPatches(entity, replacement)),
+    '<section><h1 class="hero-title">Инструменты для разработчиков</h1><p>Другой текст</p></section>');
+  assert.match(applySourcePatches(source, createEditableEntityPatches(entity, 'Инструменты & <разработчиков>')),
+    /Инструменты &amp; &lt;разработчиков&gt;<\\/h1>/);
+  const local = entity.displayValue.replace('больших идей', 'новых проектов');
+  assert.equal(compositeEditSimplifiesFormatting(entity, local), false);
+  assert.equal(applySourcePatches(source, createEditableEntityPatches(entity, local)),
+    source.replace('больших идей', 'новых проектов'));
+});
+
+test("full rewrite removes obsolete forced line break while comments stay protected", () => {
+  const source = '<h2 class="title">Маленькие<br>инструменты для <span>больших идей</span></h2>';
+  const entity = extractEditableEntities(source)[0];
+  assert.equal(compositeEditError(entity, 'Инструменты для разработчиков'), null);
+  assert.equal(applySourcePatches(source, createEditableEntityPatches(entity, 'Инструменты для разработчиков')),
+    '<h2 class="title">Инструменты для разработчиков</h2>');
+  const withComment = '<h2>Маленькие<!-- protected --> <span>инструменты для больших идей</span></h2>';
+  assert.ok(compositeEditError(extractEditableEntities(withComment)[0], 'Инструменты для разработчиков'));
 });
 
 test("ambiguous cross-format replacement and br changes cannot mutate source", () => {

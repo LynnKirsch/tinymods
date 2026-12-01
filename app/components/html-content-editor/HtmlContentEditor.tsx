@@ -65,7 +65,7 @@ import styles from "./HtmlContentEditor.module.css";
 
 import { createBlockSource, createSourceFragment, editorEntityKey, reorderFragments, type BlockSource } from "../../lib/html-content-editor/block-source";
 import { assembleBlock, blockHasInvalidContent, commitBlockEdits, editedBlockFragments, exportBlock, isBlockContentDirty } from "../../lib/html-content-editor/block-assembly";
-import { compositeEditError } from "../../lib/html-content-editor/encode-source-value";
+import { compositeEditError, compositeEditSimplifiesFormatting } from "../../lib/html-content-editor/encode-source-value";
 import { buildLivePreview } from "../../lib/html-content-editor/preview-runtime";
 import { sendPreviewCommand, validatePreviewMessage, type PreviewCommand, type SliderPosition } from "../../lib/html-content-editor/preview-bridge";
 function mediaTitleForEntities(entities: EditableEntity[]) {
@@ -977,6 +977,7 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
     const lengthInfo = textLengthWarning(entity, value);
     const hasLengthWarning = Boolean(lengthInfo?.overLimit || lengthInfo?.hasExtraLineBreaks);
     const compositeError = compositeEditError(entity, value);
+    const simplifiesFormatting = compositeEditSimplifiesFormatting(entity, value);
     const issue = compositeError ? { message: compositeError } : blockingValidationIssueByEntityId.get(entity.id);
     const descriptionId = hasLengthWarning || issue ? `${inputId}-description` : undefined;
     const shortText = entity.kind === "text" && isShortTextValue(value);
@@ -1025,6 +1026,11 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
                 : `${lengthInfo.currentLength} из ${lengthInfo.originalLength} символов`}
             </span>
           </div>
+        ) : null}
+        {simplifiesFormatting ? (
+          <p className={styles.imageMetadata} role="note">
+            Вся фраза заменена простым текстом. Внутренние выделения и переносы удалены; оформление внешнего элемента сохранено.
+          </p>
         ) : null}
         {(lengthInfo && hasLengthWarning) || issue ? (
           <div className={styles.warningText} id={descriptionId}>

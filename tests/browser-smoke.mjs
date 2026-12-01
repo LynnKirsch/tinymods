@@ -1123,6 +1123,30 @@ async function editorScenario(page) {
   await until(async () => (await page.frameHeading())?.heading === 'В\u00a0новом блоке', 'Replacement Preview applies typography');
   assert.equal(await page.fn(() => document.querySelector('[data-content-scroll]').querySelector('[data-media-preview]')), null,
     'Replacement clears old media thumbnails in block 1');
+  step('replace full formatted heading, Preview, Clipboard, Reset');
+  const originalComposite = '<section id="smoke-block"><h1 class="hero-title">Маленькие <span class="accent">инструменты для больших идей</span></h1><p>Другой текст</p></section>';
+  const replacement = 'Инструменты для разработчиков';
+  await page.clickText('Загрузить другой код', 'document.querySelector("#block-1-fragment-1").parentElement');
+  await page.fill('#block-1-fragment-1', originalComposite);
+  await page.clickText('Загрузить код', 'document.querySelector("#block-1-fragment-1").parentElement');
+  await page.wait(() => Boolean(document.querySelector('input[aria-label="Заголовок"]')), 'Composite heading control');
+  await page.fill('input[aria-label="Заголовок"]', replacement);
+  await actionState(1, true, true);
+  assert.equal(await page.fn(() => Boolean(document.querySelector('[data-content-scroll] input[aria-label="Заголовок"][aria-invalid="true"]'))),
+    false, 'whole title replacement is accepted');
+  await until(async () => {
+    const rendered = await page.evaluatePreview('document.querySelector(".hero-title")?.textContent');
+    return rendered?.replace(/\\u00a0/g, ' ').trim() === replacement;
+  }, 'New heading is visible in sandbox Preview');
+  assert.equal(await page.fn(() => [...document.querySelectorAll('[role="note"]')].some(el =>
+    el.textContent.includes('Вся фраза заменена простым текстом'))), true);
+  await clickAction(1, copyLabel);
+  const expectedCopy = '<section id="smoke-block"><h1 class="hero-title">' + replacement + '</h1><p>Другой текст</p></section>';
+  await until(async () => (await page.evaluate('navigator.clipboard.readText()')) === expectedCopy, 'Copied block contains new heading');
+  await clickAction(1, 'Сбросить');
+  await actionState(1, false, false);
+  await until(async () => (await page.evaluatePreview('document.querySelector(".hero-title")?.textContent'))?.includes('Маленькие'),
+    'Reset restores formatted source');
   page.healthy();
   return { previewWidths: [390, 1440], actionWidths, clipboardCharacters: copied.length, canonical };
 }

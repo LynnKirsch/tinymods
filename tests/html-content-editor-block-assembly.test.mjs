@@ -272,6 +272,26 @@ test("invalid composite draft survives and cannot be committed or copied as save
   assert.equal(exportBlock(item), item.fragments[0].source.replace('CCCC', 'CC Valid CC'));
 });
 
+test("full formatted heading rewrite is visible in Preview and exported HTML", () => {
+  const source = '<section><h1 class="brand-title">Маленькие <span class="accent">инструменты для больших идей</span></h1><p>Оставить без изменений</p></section>';
+  const item = block('a', [source, '<style>.brand-title{font-size:32px}</style>']);
+  const heading = extractEditableEntities(assembleBlock(item).source).find(entity => entity.kind === 'text' && entity.composite);
+  assert.ok(heading);
+  item.values[editorEntityKey(item.id, heading.id)] = 'Инструменты для разработчиков';
+  assert.equal(blockHasInvalidContent(item), false);
+  assert.equal(isBlockContentDirty(item), true);
+  const expected = source.replace('<h1 class="brand-title">Маленькие <span class="accent">инструменты для больших идей</span></h1>',
+    '<h1 class="brand-title">Инструменты для разработчиков</h1>');
+  const copied = exportBlock(item);
+  assert.equal(copied, expected + '\n<style>.brand-title{font-size:32px}</style>');
+  const preview = buildLivePreview([item], { css: '', js: '' }, 'whole-title');
+  assert.ok(preview.source.includes('Инструменты для разработчиков</h1>'));
+  assert.ok(preview.source.includes('data-tinymods-preview-ids'), 'edited heading stays selectable');
+  assert.equal(exportBlock(commitBlockEdits(item)), copied);
+  assert.equal(exportBlock(block('reset', [source, '<style>.brand-title{font-size:32px}</style>'])),
+    source + '\n<style>.brand-title{font-size:32px}</style>');
+});
+
 test("composite length changes remap owner and segments while preserving entity IDs", () => {
   const item = block('a', ['<h2>Before <span class="accent">Short</span> after</h2><p>Next</p>']);
   const entities = extractEditableEntities(assembleBlock(item).source);
