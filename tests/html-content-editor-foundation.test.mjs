@@ -1961,9 +1961,15 @@ test("Preview code actions preserve per-block dirty and validation guards", () =
   assert.match(css, /\.codeIconButton \{[^}]*width: var\(--code-action-height, 44px\);[^}]*height: var\(--code-action-height, 44px\)/);
   for (const state of ['hover', 'active', 'focus-visible']) assert.ok(css.includes('.codeIconButton:' + state));
   const source = HTML_CONTENT_EDITOR_COMPONENT_SOURCE;
-  assert.ok(source.includes('disabled={!hasChanges || hasInvalidContent || blockingValidationIssues.length > 0}'));
+  assert.ok(source.includes('const copyDisabled = !hasChanges || hasInvalidContent || blockingValidationIssues.length > 0 ||'));
+  assert.ok(source.includes('isCopying || copyDialogOpen || copyIsCurrent'));
+  assert.ok(source.includes('disabled={copyDisabled} onClick={copyBlockCode}'));
   assert.ok(source.includes('onClick={resetChanges} disabled={!hasChanges && !hasInvalidContent}'));
-  assert.ok(source.includes('navigator.clipboard.writeText(exportBlock(block))'));
+  assert.ok(source.includes('const code = exportBlock(block)'));
+  assert.ok(source.includes('await navigator.clipboard.writeText(code)'));
+  assert.ok(source.includes('exportBlock(block) === copiedCode'));
+  assert.ok(source.includes('dialog.showModal()'));
+  assert.ok(source.includes('setCopyDialogOpen(true)'));
   assert.ok(source.includes('copyFeedback?.block === block'));
   assert.ok(source.includes('role="status" className={styles.copyFeedback}'));
   assert.equal(source.split('СКОПИРОВАТЬ КОД БЛОКА').length - 1, 1);
