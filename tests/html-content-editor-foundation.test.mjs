@@ -1962,7 +1962,11 @@ test("Preview code actions preserve per-block dirty and validation guards", () =
   for (const state of ['hover', 'active', 'focus-visible']) assert.ok(css.includes('.codeIconButton:' + state));
   const source = HTML_CONTENT_EDITOR_COMPONENT_SOURCE;
   assert.ok(source.includes('const copyDisabled = !hasChanges || hasInvalidContent || blockingValidationIssues.length > 0 ||'));
-  assert.ok(source.includes('isCopying || copyDialogOpen || copyIsCurrent'));
+  assert.ok(source.includes('const copyLocked = copyIsCurrent && !copyUnlocked'));
+  assert.ok(source.includes('isCopying || copyDialogOpen || copyLocked'));
+  assert.ok(source.includes('data-copy-lock'));
+  assert.ok(source.includes('onClick={() => setCopyUnlocked(current => !current)}'));
+  assert.ok(source.includes('<CodeLockIcon locked={copyLocked} />'));
   assert.ok(source.includes('disabled={copyDisabled} onClick={copyBlockCode}'));
   assert.ok(source.includes('onClick={resetChanges} disabled={!hasChanges && !hasInvalidContent}'));
   assert.ok(source.includes('const code = exportBlock(block)'));

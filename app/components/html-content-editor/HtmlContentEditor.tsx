@@ -578,6 +578,7 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
   const copyRequest = useRef(0);
   const copyMessage = copyFeedback?.block === block ? copyFeedback.message : "";
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [copyUnlocked, setCopyUnlocked] = useState(false);
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
   const copyActionsRef = useRef<HTMLDivElement | null>(null);
@@ -714,8 +715,9 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
   const hasInvalidContent = blockHasInvalidContent(block);
   const copyIsCurrent = copiedCode !== null && hasChanges && !hasInvalidContent &&
     blockingValidationIssues.length === 0 && exportBlock(block) === copiedCode;
+  const copyLocked = copyIsCurrent && !copyUnlocked;
   const copyDisabled = !hasChanges || hasInvalidContent || blockingValidationIssues.length > 0 ||
-    isCopying || copyDialogOpen || copyIsCurrent;
+    isCopying || copyDialogOpen || copyLocked;
   async function copyBlockCode() {
     if (copyDisabled) return;
     const request = ++copyRequest.current;
@@ -726,6 +728,7 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
       await navigator.clipboard.writeText(code);
       if (request === copyRequest.current) {
         setCopiedCode(code);
+        setCopyUnlocked(false);
         setCopyDialogOpen(true);
       }
     } catch {
@@ -739,6 +742,10 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
     requestAnimationFrame(() => copyActionsRef.current?.focus({ preventScroll: true }));
   }
   function updateValue(entity: EditableEntity, value: string) {
+    if (value !== valueFor(entity)) {
+      setCopiedCode(null);
+      setCopyUnlocked(false);
+    }
     const key = editorEntityKey(block.id, entity.id);
     const nextValues = { ...block.values };
     for (const linked of linkedVideoEntities(extraction.entities, entity)) {
@@ -750,7 +757,7 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
     } else delete nextValues[`${key}::valid`];
     onChange({ ...block, values: nextValues });
   }
-  function resetChanges() { copyRequest.current++; setCopyFeedback(null); setCopiedCode(null); setCopyDialogOpen(false); setIsCopying(false); onChange({ ...block, fragments: block.fragments.map(fragment => ({ ...fragment, source: fragment.originalSource, draft: fragment.originalSource })), values: {} }); }
+  function resetChanges() { copyRequest.current++; setCopyFeedback(null); setCopiedCode(null); setCopyUnlocked(false); setCopyDialogOpen(false); setIsCopying(false); onChange({ ...block, fragments: block.fragments.map(fragment => ({ ...fragment, source: fragment.originalSource, draft: fragment.originalSource })), values: {} }); }
   function focusEntity(entityId: string) { const entityIndex = extraction.entities.findIndex(entity => entity.id === entityId); if (entityIndex >= 0) send({ type: "highlight", markerIds: ["block-" + (index+1) + "-tm-" + (entityIndex+1)] }); }
   function scrollContentGroupIntoView(groupId: string, field?: HTMLElement | null) {
     requestAnimationFrame(() => {
@@ -1262,9 +1269,23 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
           {codeActionsTarget ? createPortal(
             <div ref={copyActionsRef} tabIndex={-1} className={styles.contentActions} role="group" aria-labelledby={block.id + "-code-actions-label"}>
               <strong id={block.id + "-code-actions-label"}>Блок {index + 1}</strong>
-              <button type="button" className={styles.primaryButton} disabled={copyDisabled} onClick={copyBlockCode}>
-                СКОПИРОВАТЬ КОД БЛОКА
-              </button>
+              <div className={styles.copyActionPair}>
+                <button type="button" className={styles.primaryButton} disabled={copyDisabled} onClick={copyBlockCode}>
+                  СКОПИРОВАТЬ КОД БЛОКА
+                </button>
+                {copyIsCurrent ? (
+                  <button type="button"
+                    className={[styles.codeIconButton, !copyLocked ? styles.lockButtonActive : ""].join(" ")}
+                    data-copy-lock
+                    aria-pressed={copyLocked}
+                    aria-label={copyLocked ? "Разрешить повторное копирование" : "Заблокировать копирование"}
+                    title={copyLocked ? "Разрешить повторное копирование" : "Заблокировать копирование"}
+                    disabled={isCopying || copyDialogOpen}
+                    onClick={() => setCopyUnlocked(current => !current)}>
+                    <CodeLockIcon locked={copyLocked} />
+                  </button>
+                ) : null}
+              </div>
               <button type="button" className={styles.secondaryButton} onClick={resetChanges} disabled={!hasChanges && !hasInvalidContent}>
                 Сбросить
               </button>
