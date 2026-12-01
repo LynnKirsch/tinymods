@@ -1919,8 +1919,8 @@ test("full composite heading replacement updates text and copyable markup", () =
   assert.equal(compositeEditSimplifiesFormatting(entity, replacement), true);
   assert.equal(applySourcePatches(source, createEditableEntityPatches(entity, replacement)),
     '<section><h1 class="hero-title">Инструменты для разработчиков</h1><p>Другой текст</p></section>');
-  assert.match(applySourcePatches(source, createEditableEntityPatches(entity, 'Инструменты & <разработчиков>')),
-    /Инструменты &amp; &lt;разработчиков&gt;<\\/h1>/);
+  assert.ok(applySourcePatches(source, createEditableEntityPatches(entity, 'Инструменты & <разработчиков>'))
+    .includes('Инструменты &amp; &lt;разработчиков&gt;</h1>'));
   const local = entity.displayValue.replace('больших идей', 'новых проектов');
   assert.equal(compositeEditSimplifiesFormatting(entity, local), false);
   assert.equal(applySourcePatches(source, createEditableEntityPatches(entity, local)),
