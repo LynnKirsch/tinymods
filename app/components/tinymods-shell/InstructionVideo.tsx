@@ -4,14 +4,14 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject 
 import { withBasePath } from "../../lib/site-url";
 import styles from "./InstructionVideo.module.css";
 
-type VideoProps = { source: string; poster: string; fallbackUrl: string; title: string; dialogArtwork?: "tilda-image-link" };
+type VideoProps = { source: string; poster: string; fallbackUrl: string; title: string; posterArtwork?: "tilda-image-link" };
 
 // A resolution-independent recreation of the approved tutorial cover. The
-// existing local Onest font renders the text at the actual dialog size.
+// existing local Onest font renders the text at the actual player size.
 function TildaImageLinkArtwork() {
   const gradient = useId();
   return (
-    <svg className={styles.dialogArtwork} data-tutorial-artwork="tilda-image-link"
+    <svg className={styles.posterArtwork} data-tutorial-artwork="tilda-image-link"
       viewBox="0 0 1672 941" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={gradient} x1="0%" y1="100%" x2="100%" y2="0%">
@@ -37,9 +37,8 @@ function TildaImageLinkArtwork() {
   );
 }
 
-function Player({ source, poster, fallbackUrl, title, videoRef, dialogArtwork, expanded = false }: VideoProps & {
+function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }: VideoProps & {
   videoRef: RefObject<HTMLVideoElement | null>;
-  expanded?: boolean;
 }) {
   const [hasPlayed, setHasPlayed] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -85,7 +84,7 @@ function Player({ source, poster, fallbackUrl, title, videoRef, dialogArtwork, e
         onEnded={() => { setPlaying(false); setLoading(false); }}
         onError={() => { setFailed(true); setLoading(false); setPlaying(false); }}
       />
-      {expanded && dialogArtwork === "tilda-image-link" && !hasPlayed ? <TildaImageLinkArtwork /> : null}
+      {posterArtwork === "tilda-image-link" && !hasPlayed ? <TildaImageLinkArtwork /> : null}
       <button type="button" className={styles.playToggle} onClick={toggle}
         aria-label={playing ? "Пауза" : "Воспроизвести видео"} aria-busy={loading}>
         <span className={styles.playIcon}>
@@ -118,7 +117,7 @@ function VideoDialog({ onClose, ...props }: VideoProps & { onClose: () => void }
       data-instruction-video-dialog
       onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }}
       onKeyDown={event => event.stopPropagation()}>
-      <Player {...props} videoRef={videoRef} expanded />
+      <Player {...props} videoRef={videoRef} />
       <button type="button" className={styles.close} aria-label="Закрыть видео" onClick={onClose}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <path d="m6 6 12 12M18 6 6 18" />

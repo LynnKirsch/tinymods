@@ -1257,7 +1257,9 @@ async function checkTutorialVideo(page) {
     const panel = player.parentElement.parentElement;
     return !video.hasAttribute('src') && !video.loop && !video.autoplay &&
       video.getAttribute('poster').endsWith('/help/tilda-image-link-poster.webp') &&
-      !player.querySelector('[data-tutorial-artwork]') &&
+      player.querySelector('svg[data-tutorial-artwork="tilda-image-link"]')?.getAttribute('viewBox') === '0 0 1672 941' &&
+      Math.abs(player.querySelector('[data-tutorial-artwork]').getBoundingClientRect().width - video.getBoundingClientRect().width) <= 1 &&
+      getComputedStyle(player.querySelector('[data-tutorial-artwork]')).pointerEvents === 'none' &&
       player.getBoundingClientRect().width < panel.clientWidth;
   }, inline), true);
   // Real playback using the existing synthetic clip, without external traffic in CI.
@@ -1279,6 +1281,7 @@ async function checkTutorialVideo(page) {
   }, smokeClip.toString('base64'));
   await page.click(inline + ' button[aria-label="Воспроизвести видео"]');
   await page.wait(() => document.querySelector('[data-instruction-video] > [data-instruction-player]')?.dataset.playing === 'true', 'Tutorial plays on click');
+  await page.wait(() => !document.querySelector('[data-instruction-video] > [data-instruction-player] [data-tutorial-artwork]'), 'Inline vector cover is removed on playback');
   await page.fn(selector => document.querySelector(selector + ' button').click(), inline);
   await page.wait(() => document.querySelector('[data-instruction-video] > [data-instruction-player] video')?.paused, 'Tutorial pauses');
   await page.fn(selector => document.querySelector(selector + ' button').click(), inline);

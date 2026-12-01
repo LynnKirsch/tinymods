@@ -244,7 +244,7 @@ test("build-time help uses the prepared docs and shares the exact FAQ source wit
   assert.equal(editorBlocks[videoIndex - 1].text, "Ссылку на изображение можно вставить в любой код");
   assert.equal(editorBlocks[videoIndex + 1].text, "8. Предпросмотр справа");
   assert.equal(editorBlocks[videoIndex].poster, "/help/tilda-image-link-poster.webp");
-  assert.equal(editorBlocks[videoIndex].dialogArtwork, "tilda-image-link");
+  assert.equal(editorBlocks[videoIndex].posterArtwork, "tilda-image-link");
   assert.equal(new URL(editorBlocks[videoIndex].source).searchParams.get("raw"), "1");
   const poster = readFileSync(new URL("../public/help/tilda-image-link-poster.webp", import.meta.url));
   assert.equal(poster.toString("ascii", 0, 4), "RIFF");
