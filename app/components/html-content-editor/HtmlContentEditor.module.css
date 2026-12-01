@@ -468,6 +468,14 @@
 
 .contentActions + .contentActions { border-top: 1px solid var(--ui-border-soft); }
 .contentActions strong { margin-inline-end: auto; font-size: var(--ui-font-14); }
+.copyActionPair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.copyActionPair .primaryButton { min-width: 0; }
 .contentActions button {
   min-height: var(--code-action-height, 44px);
   max-width: 100%;

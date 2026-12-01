@@ -895,27 +895,31 @@ async function editorScenario(page) {
   const actions = block => `[role="group"][aria-labelledby="block-${block}-code-actions-label"]`;
   const clickAction = (block, text) => page.clickText(text, 'document.querySelector(' + JSON.stringify(actions(block)) + ')');
   const copyLabel = 'СКОПИРОВАТЬ КОД БЛОКА';
-  async function actionState(block, copyEnabled, resetEnabled) {
+  async function actionState(block, copyEnabled, resetEnabled, lock = null, modal = false) {
     const state = await page.fn(selector => {
       const group = document.querySelector(selector);
-      const buttons = [...group.querySelectorAll('button')];
+      const buttons = [...group.querySelectorAll('button:not([data-copy-lock])')];
+      const lockButton = group.querySelector('[data-copy-lock]');
       return {
         label: group.querySelector('strong').textContent,
         buttons: buttons.map(button => ({ label: button.textContent.trim(), enabled: !button.disabled })),
+        lock: lockButton ? { locked: lockButton.getAttribute('aria-pressed') === 'true',
+          enabled: !lockButton.disabled, label: lockButton.getAttribute('aria-label') } : null,
       };
     }, actions(block));
     assert.deepEqual(state, { label: 'Блок ' + block, buttons: [
       { label: copyLabel, enabled: copyEnabled }, { label: 'Сбросить', enabled: resetEnabled },
-    ] });
+    ], lock: lock === null ? null : { locked: lock, enabled: !modal,
+      label: lock ? 'Разрешить повторное копирование' : 'Заблокировать копирование' } });
   }
   const feedback = block => page.fn(selector => document.querySelector(selector + ' [role="status"]').textContent, actions(block));
   const copyDialog = 'dialog[aria-labelledby="copy-success-title"]';
   const closeCopyDialog = async block => {
     await page.wait(() => Boolean(document.querySelector('dialog[aria-labelledby="copy-success-title"]:modal')), 'Successful Clipboard API opens modal');
-    await actionState(block, false, true);
+    await actionState(block, false, true, true, true);
     await page.click(copyDialog + ' button[aria-label="Закрыть подтверждение копирования"]');
     await page.wait(() => !document.querySelector('dialog[aria-labelledby="copy-success-title"]'), 'Copy dialog closes explicitly');
-    await actionState(block, false, true);
+    await actionState(block, false, true, true);
   };
   await page.wait(() => Boolean(document.querySelector('[aria-labelledby="block-1-code-actions-label"]')), 'Preview code actions rendered');
   await actionState(1, false, false);
@@ -1072,7 +1076,7 @@ async function editorScenario(page) {
   await page.fn(() => { delete navigator.clipboard.writeText; });
   await clickAction(1, copyLabel);
   await page.wait(() => Boolean(document.querySelector('dialog[aria-labelledby="copy-success-title"]:modal')), 'Successful copy displays a modal');
-  await actionState(1, false, true);
+  await actionState(1, false, true, true, true);
   await delay(2200);
   assert.deepEqual(await page.fn(selector => {
     const dialog = document.querySelector(selector);
@@ -1100,11 +1104,28 @@ async function editorScenario(page) {
   assert.ok(copied === source.replace('Sample card one', 'Smoke updated heading'),
     'Copied HTML preserves all unchanged source; actual length=' + copied.length);
   assert.ok(!/data-tinymods|installPreview|preview-controls/.test(copied), 'Export contains no Preview service controls');
+  step('unlock and recopy unchanged code without changing Preview');
+  const lockSelector = actions(1) + ' [data-copy-lock]';
+  await page.fn(() => { window.__copyLockPreview = document.querySelector('iframe[title="Предпросмотр HTML-блоков"]'); });
+  await page.click(lockSelector);
+  await actionState(1, true, true, false);
+  await page.click(lockSelector);
+  await actionState(1, false, true, true);
+  await page.click(lockSelector);
+  await actionState(1, true, true, false);
+  assert.equal(await page.fn(selector => document.querySelector(selector).value, headingSelector), 'Smoke updated heading');
+  assert.equal(await page.fn(() => document.querySelector('iframe[title="Предпросмотр HTML-блоков"]') === window.__copyLockPreview), true,
+    'Unlocking and relocking must not recreate Preview');
+  await page.evaluate('navigator.clipboard.writeText("clipboard overwritten")');
+  await clickAction(1, copyLabel);
+  await closeCopyDialog(1);
+  assert.equal(await page.evaluate('navigator.clipboard.readText()'), copied, 'Repeat copy restores the exact same HTML');
+  await page.fn(() => { delete window.__copyLockPreview; });
   await checkHelp(page, { selector: headingSelector, value: 'Smoke updated heading' });
   const canonical = await page.fn(() => document.querySelector('link[rel="canonical"]')?.href);
   assert.match(canonical, /^https:\/\/tinymods\.ru\/html-content-editor\/?$/);
   step('test edited media, reset and copy per block');
-  await actionState(1, false, true);
+  await actionState(1, false, true, true);
   await page.fill(headingSelector, 'Smoke edited again');
   await actionState(1, true, true);
   assert.equal(await feedback(1), '', 'Editing clears the previous copy feedback');
