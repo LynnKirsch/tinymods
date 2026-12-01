@@ -1445,7 +1445,7 @@ export default function ImageOptimizer() {
 
   function chooseResultWidth(width: number) {
     if (!result || working) return;
-    if (showResultSizeScope && resultSizeScope === "all") {
+    if (resultSizeScope === "all" && showResultSizeScope) {
       applySharedResultWidth(width);
       return;
     }

@@ -937,7 +937,7 @@ test("ready output width applies to all photos by default; individual mode chang
     "commonReadyResultWidths", "selectBatchResultWidth", "applySharedResultWidth",
     "chooseResultWidth", "switchResultSizeScope", "buildBatchDownloadSet",
   ], {
-    outputSelectionKey, working: false, resultSizeScope: "all", sizeScope: "all",
+    outputSelectionKey, working: false, resultSizeScope: "all", showResultSizeScope: true, sizeScope: "all",
     result: items[0].result, previewWidth: 1024, previewFormat: "avif",
     batchItems: items, visibleBatchItems: items, commonResultWidths: [1024, 768],
     activeItemId: "a", selectedBatchItemIds: new Set(["a", "b", "c"]),
@@ -1007,7 +1007,7 @@ test("result scope needs two selected ready photos and two common widths", () =>
   assert.match(componentSource, /const selectedReadyItems = readyBatchItems\.filter/);
   assert.match(componentSource, /const showResultSizeScope = hasUsefulSharedReadyWidths/);
   assert.match(componentSource, /\{showResultSizeScope \? \(/);
-  assert.match(componentSource, /if \(showResultSizeScope && resultSizeScope === "all"\)/);
+  assert.match(componentSource, /if \(resultSizeScope === "all" && showResultSizeScope\)/);
   assert.match(componentSource, /const resultWidthChoices = showResultSizeScope && resultSizeScope === "all"/);
   assert.doesNotMatch(componentSource, /hideResultSizeScope/);
 });
