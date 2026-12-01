@@ -580,7 +580,7 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
-  const resetButtonRef = useRef<HTMLButtonElement | null>(null);
+  const copyActionsRef = useRef<HTMLDivElement | null>(null);
   const source = assembleBlock(block).source;
   const values = useMemo(() => Object.fromEntries(Object.entries(block.values).map(([key,value]) => [key.slice(block.id.length+2),value])), [block.id, block.values]);
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
@@ -736,7 +736,7 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
   }
   function closeCopyDialog() {
     setCopyDialogOpen(false);
-    requestAnimationFrame(() => resetButtonRef.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => copyActionsRef.current?.focus({ preventScroll: true }));
   }
   function updateValue(entity: EditableEntity, value: string) {
     const key = editorEntityKey(block.id, entity.id);
@@ -1260,12 +1260,12 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
             </span>
           </div>
           {codeActionsTarget ? createPortal(
-            <div className={styles.contentActions} role="group" aria-labelledby={block.id + "-code-actions-label"}>
+            <div ref={copyActionsRef} tabIndex={-1} className={styles.contentActions} role="group" aria-labelledby={block.id + "-code-actions-label"}>
               <strong id={block.id + "-code-actions-label"}>Блок {index + 1}</strong>
               <button type="button" className={styles.primaryButton} disabled={copyDisabled} onClick={copyBlockCode}>
                 СКОПИРОВАТЬ КОД БЛОКА
               </button>
-              <button ref={resetButtonRef} type="button" className={styles.secondaryButton} onClick={resetChanges} disabled={!hasChanges && !hasInvalidContent}>
+              <button type="button" className={styles.secondaryButton} onClick={resetChanges} disabled={!hasChanges && !hasInvalidContent}>
                 Сбросить
               </button>
               <span role="status" className={styles.copyFeedback}>{copyMessage}</span>

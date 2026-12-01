@@ -1152,8 +1152,12 @@ async function editorScenario(page) {
   await page.wait(() => Boolean(document.querySelector(':is(input,textarea)[aria-label="Заголовок"]')), 'Composite heading control');
   step('keep the same focused text control across the compact/multiline threshold');
   const compositeSelector = ':is(input,textarea)[aria-label="Заголовок"]';
-  await page.click(compositeSelector);
-  await page.fn(selector => { window.__smokeHeadingControl = document.querySelector(selector); }, compositeSelector);
+  // Start with one focus operation, as in fill(); all subsequent text uses CDP input without refocusing.
+  await page.fn(selector => {
+    const field = document.querySelector(selector);
+    field.focus();
+    window.__smokeHeadingControl = field;
+  }, compositeSelector);
   const assertHeadingFocus = async (expected, caret = expected.length) => {
     assert.deepEqual(await page.fn(selector => {
       const field = document.querySelector(selector);
