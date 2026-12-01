@@ -21,61 +21,123 @@
   font-family: var(--ui-font-family);
   pointer-events: none;
 }
-.playToggle {
-  position: absolute; inset: 0; z-index: 1;
-  display: grid; place-items: center;
-  width: 100%; padding: 0; border: 0;
-  background: transparent; cursor: pointer;
-}
-.playIcon {
-  display: grid; place-items: center; width: 56px; height: 56px;
-  border-radius: 50%; color: var(--ui-accent-ink);
-  background: rgba(255, 255, 255, .95);
-  box-shadow: 0 4px 20px rgba(23, 35, 63, .18);
-  transition: opacity .2s ease, transform .2s ease;
-}
-.playIcon svg { width: 26px; height: 26px; }
-.player[data-playing="true"] .playIcon { opacity: 0; }
-.player[data-playing="true"] .playToggle:hover .playIcon,
-.player[data-playing="true"] .playToggle:focus-visible .playIcon,
-.playToggle:focus-visible .playIcon { opacity: 1; }
-
-/* Shared navigation for both tutorial videos and both player sizes. */
-.seekBack, .seekForward {
+.surfaceToggle {
   position: absolute;
-  z-index: 2;
-  top: 50%;
+  inset: 0;
+  z-index: 1;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  transform: translateY(-50%);
+  width: 100%;
+  height: 100%;
   padding: 0;
-  border: 1px solid rgba(91, 124, 250, .14);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .94);
-  box-shadow: 0 4px 16px rgba(23, 35, 63, .16);
-  color: var(--ui-accent-ink);
+  border: 0;
+  background: transparent;
   cursor: pointer;
-  transition: background .2s ease, opacity .2s ease, box-shadow .2s ease;
 }
-.seekBack { left: calc(50% - 89px); }
-.seekForward { left: calc(50% + 55px); }
-.seekBack svg, .seekForward svg { width: 17px; height: 17px; }
-.seekBack:hover, .seekForward:hover { background: white; box-shadow: 0 5px 20px rgba(23, 35, 63, .24); }
-.seekBack[aria-pressed="true"], .seekForward[aria-pressed="true"] {
-  background: var(--ui-accent-ink);
-  color: white;
+.playIcon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  color: var(--ui-accent-ink);
+  background: rgba(255, 255, 255, .96);
+  box-shadow: 0 4px 20px rgba(23, 35, 63, .18);
+  transition: transform .2s ease;
 }
-.seekBack:focus-visible, .seekForward:focus-visible {
-  outline: 3px solid var(--ui-focus-ring);
-  outline-offset: 2px;
-}
-.player[data-playing="true"] .seekBack:not(:hover):not(:focus-visible),
-.player[data-playing="true"] .seekForward:not(:hover):not(:focus-visible) { opacity: .4; }
+.playIcon svg { width: 26px; height: 26px; }
+.surfaceToggle:hover .playIcon { transform: scale(1.05); }
+.surfaceToggle:focus-visible { outline: 3px solid var(--ui-focus-ring); outline-offset: -4px; }
 
-.playToggle:hover .playIcon { transform: scale(1.05); }
-.playToggle:focus-visible { outline: 3px solid var(--ui-focus-ring); outline-offset: -4px; }
+/* Shown after pause or true pointer movement. Never shown by hover alone. */
+.toolbar {
+  position: absolute;
+  z-index: 3;
+  bottom: 10px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: calc(100% - 20px);
+  max-width: 760px;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 12px;
+  background: rgba(24, 35, 55, .77);
+  color: white;
+  box-shadow: 0 4px 18px rgba(23, 35, 63, .16);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 8px);
+  transition: opacity .22s ease, transform .22s ease;
+}
+.player[data-controls-visible="true"] .toolbar {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+.transportButton {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.transportButton svg { width: 17px; height: 17px; }
+.transportButton:hover, .transportButton:focus-visible { background: rgba(255, 255, 255, .2); }
+.transportButton[aria-pressed="true"] { background: rgba(111, 146, 255, .7); }
+.transportButton:focus-visible, .progress:focus-visible { outline: 2px solid #c7d8ff; outline-offset: 2px; }
+.progress {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1 1 50px;
+  min-width: 30px;
+  height: 16px;
+  margin: 0 3px 0 1px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.progress::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #9bb9ff var(--video-progress, 0%), rgba(255,255,255,.38) var(--video-progress, 0%));
+}
+.progress::-moz-range-track { height: 4px; border-radius: 999px; background: rgba(255,255,255,.38); }
+.progress::-moz-range-progress { height: 4px; border-radius: 999px; background: #9bb9ff; }
+.progress::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: -2.5px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.progress::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.progress:disabled { cursor: default; opacity: .45; }
+.clock {
+  flex: 0 0 auto;
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .expand {
   display: inline-block; margin: 12px 0 0; padding: 0; border: 0;
   color: var(--ui-accent-ink); background: transparent;
@@ -83,7 +145,8 @@
   text-underline-offset: 3px; cursor: pointer; text-align: left;
 }
 .loading, .error {
-  position: absolute; left: 8px; right: 8px; bottom: 8px;
+  position: absolute; z-index: 4;
+  left: 8px; right: 8px; bottom: 8px;
   padding: 8px; border-radius: 8px;
   background: var(--ui-surface-1); color: var(--ui-text-primary);
   font-size: 13px; text-align: center;
@@ -104,7 +167,7 @@
   max-width: 100%;
 }
 .close {
-  position: absolute; top: 10px; right: 10px;
+  position: absolute; z-index: 5; top: 10px; right: 10px;
   display: grid; place-items: center; width: 40px; height: 40px;
   border: 0; border-radius: 50%; padding: 0;
   background: rgba(255, 255, 255, .96); color: var(--ui-text-primary);
@@ -113,5 +176,5 @@
 .close svg { width: 20px; height: 20px; }
 .close:focus-visible { outline: 3px solid var(--ui-focus-ring); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
-  .playIcon, .seekBack, .seekForward { transition: none; }
+  .playIcon, .toolbar { transition: none; }
 }
