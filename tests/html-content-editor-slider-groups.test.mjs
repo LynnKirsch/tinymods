@@ -5,6 +5,7 @@ import test from "node:test";
 import { buildContentGroups } from "../app/lib/html-content-editor/content-groups.ts";
 import { createEditableEntityPatch } from "../app/lib/html-content-editor/encode-source-value.ts";
 import { extractEditableEntities } from "../app/lib/html-content-editor/extract-editable-entities.ts";
+import { groupImageEntities, linkedVideoEntities, videoPosterEntity, isVideoEntity } from "../app/lib/html-content-editor/image-groups.ts";
 import { applySourcePatches } from "../app/lib/html-content-editor/patch-source.ts";
 import { buildPreviewSource } from "../app/lib/html-content-editor/preview-source.ts";
 import { detectSliderGroups, sliderActivationPath } from "../app/lib/html-content-editor/slider-groups.ts";
@@ -700,4 +701,38 @@ test("control scale updates preserve slide state and keep readable labels and to
   const style = f.controls.style.transform;
   f.controller.setPreviewScale(0.61);
   assert.equal(f.controls.style.transform, style);
+});
+
+test("wrapped mixed media gallery exposes every slide and linked native poster ranges", () => {
+  const source = '<section class="sample-photo-slider"><div class="sample-photo-slider__container"><div class="sample-photo-slider__viewport"><div class="sample-photo-slider__track">' +
+    '<article class="sample-photo-slider__item portrait"><div class="media"><img class="video-poster" src="/poster.webp" alt=""><video poster="/poster.webp" data-src="/movie.mp4?x=1&amp;y=2"></video></div></article>' +
+    Array.from({ length: 10 }, (_, i) => '<article class="sample-photo-slider__item landscape"><div class="media"><img src="/photo-' + i + '.webp" alt="Photo"></div></article>').join('') +
+    '</div></div><div class="sample-photo-slider__nav"><button class="sample-button--prev" aria-label="Предыдущая фотография"></button><button class="sample-button--next" aria-label="Следующая фотография"></button></div></div></section>';
+  const entities = extractEditableEntities(source);
+  const groups = detectSliderGroups(source, entities);
+  assert.equal(groups.length, 1);
+  const [group] = groups;
+  assert.equal(group.slides.length, 11);
+  assert.equal(group.mediaOnly, true);
+  const first = entities.filter(entity => group.slides[0].entityIds.includes(entity.id));
+  const video = first.find(isVideoEntity);
+  assert.equal(video.context.name, "data-src");
+  assert.equal(video.displayValue, "/movie.mp4?x=1&y=2");
+  const poster = videoPosterEntity(entities, video);
+  assert.equal(poster.displayValue, "/poster.webp");
+  const linked = linkedVideoEntities(entities, poster);
+  assert.equal(linked.length, 2);
+  assert.deepEqual(linked.map(entity => entity.context.name).sort(), ["poster", "src"]);
+  assert.equal(groupImageEntities(first).filter(item => item.title === "Постер к видео").length, 1);
+  assert.equal(applySourcePatches(source, linked.map(entity => createEditableEntityPatch(entity, "/replacement.webp"))), source.replaceAll("/poster.webp", "/replacement.webp"));
+  const conflict = extractEditableEntities(source.replace('poster="/poster.webp"', 'poster="/other.webp"'));
+  const other = conflict.find(isVideoEntity);
+  assert.equal(linkedVideoEntities(conflict, videoPosterEntity(conflict, other)).length, 1);
+  assert.ok(groups[0].slides.slice(1).every(slide => slide.entityIds.length >= 2));
+});
+
+test("workspace assigns the content grid area to the stack rather than overlapping every edit panel", () => {
+  const css = readFileSync(new URL("../app/components/html-content-editor/HtmlContentEditor.module.css", import.meta.url), "utf8");
+  assert.match(css, /\.workspace\s*>\s*\.blockStack\s*\{[^}]*grid-area:\s*content/);
+  assert.doesNotMatch(css, /\.editPanel\s*\{[^}]*grid-area:\s*content/);
 });

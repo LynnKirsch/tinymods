@@ -1407,6 +1407,51 @@ async function editorMediaScenario(page) {
   return { imageBytes: smokeImage.length, sharedHeadRequests: 1, partialVideoBytes: 512 * 1024, decodedFrame: '32 × 24', posterAndFallback: true };
 }
 
+async function mixedGalleryScenario(page) {
+  await page.navigate('/html-content-editor/');
+  await page.clickText('Только необходимые', 'document.querySelector(".cookie-consent")');
+  await page.wait(() => !document.querySelector('.cookie-consent'), 'Consent dismissed');
+  const image = origin + '/__smoke_media/image.png';
+  const video = origin + '/__smoke_media/posted.mp4';
+  const html = '<section class="sample-photo-slider"><div class="sample-photo-slider__container"><div class="sample-photo-slider__viewport"><div class="sample-photo-slider__track">' +
+    '<article class="sample-photo-slider__item portrait"><div><img class="video-poster" src="' + image + '" alt=""><video preload="none" poster="' + image + '" data-src="' + video + '"></video></div></article>' +
+    Array.from({ length: 10 }, (_, i) => '<article class="sample-photo-slider__item ' + (i % 2 ? 'portrait' : 'landscape') + '"><div><img src="' + image + '" alt="Photo ' + i + '"></div></article>').join('') +
+    '</div></div><div class="sample-photo-slider__nav"><button class="sample-button--prev" aria-label="Предыдущая фотография">←</button><button class="sample-button--next" aria-label="Следующая фотография">→</button></div></div></section>' +
+    '<style>.sample-photo-slider__viewport{overflow-x:auto;width:100%}.sample-photo-slider__track{display:flex;gap:16px;width:max-content}.sample-photo-slider__item{flex:none;width:360px;height:180px}.sample-photo-slider__item.portrait{width:200px}.sample-photo-slider__item img{width:100%;height:180px;object-fit:cover}.sample-photo-slider__item video{display:none}</style>';
+  await page.fill('#block-1-fragment-1', html);
+  await page.clickText('Загрузить код', 'document.querySelector("#block-1-fragment-1").parentElement');
+  await page.wait(() => document.querySelectorAll('[data-content-scroll] details').length === 11, 'All eleven media slides editable');
+  await page.wait(() => document.querySelectorAll('section[aria-label="Предпросмотр видео"] button').length === 1, 'Inline lazy video appears in gallery');
+  assert.equal(await page.fn(() => Boolean(document.querySelector('section[aria-label="Предпросмотр видео"] video[poster]'))), true);
+  await page.clickText('+ ДОБАВИТЬ БЛОК');
+  await page.clickText('+ ДОБАВИТЬ БЛОК');
+  await page.wait(() => document.querySelectorAll('[aria-labelledby$="-code-actions-label"]').length === 3, 'Three code action groups');
+  assert.equal(await page.fn(() => {
+    const panel = document.querySelector('[data-content-scroll]').parentElement;
+    const boxes = [...panel.parentElement.children].map(item => item.getBoundingClientRect());
+    return boxes.length === 3 && boxes[0].bottom <= boxes[1].top && boxes[1].bottom <= boxes[2].top;
+  }), true, 'Empty blocks do not overlap the loaded media fields');
+  const pos = () => page.evaluatePreview('document.querySelector(".sample-photo-slider__viewport")?.scrollLeft');
+  await page.wait(() => Boolean(document.querySelector('button[aria-label="Следующий слайд"]:not(:disabled)')), 'Editor next arrow available');
+  await page.fn(() => document.querySelector('button[aria-label="Следующий слайд"]').focus());
+  await page.fn(() => document.querySelector('button[aria-label="Следующий слайд"]').click());
+  await until(async () => (await pos()) > 0, 'Editor arrow scrolls media gallery without JS');
+  await page.evaluatePreview('document.querySelector(".sample-button--prev").click()');
+  await until(async () => (await pos()) <= 2, 'Native media previous button recovers without JS');
+  const script = '<!-- Additional script --> <script>document.querySelector(".sample-button--next").addEventListener("click",()=>{const viewport=document.querySelector(".sample-photo-slider__viewport");viewport.scrollLeft+=123;window.sampleClicks=(window.sampleClicks||0)+1});</script>';
+  await page.clickText('+ ДОБАВИТЬ КОД К БЛОКУ', 'document.querySelector("#block-1-fragment-1").closest("article")');
+  const extraId = await page.fn(() => document.querySelector('#block-1-fragment-1').closest('article').querySelectorAll('textarea')[1].id);
+  await page.fill('#' + extraId, script);
+  await page.clickText('Загрузить код', 'document.querySelector(' + JSON.stringify('#' + extraId) + ').parentElement');
+  await until(async () => (await page.evaluatePreview('document.querySelector(".sample-photo-slider__viewport")?.scrollLeft')) === 0, 'Additional script preview loaded');
+  await page.evaluatePreview('document.querySelector(".sample-button--next").click()');
+  await until(async () => (await page.evaluatePreview('window.sampleClicks')) === 1, 'Additional native script executes');
+  await delay(350);
+  assert.equal(await pos(), 123, 'Native working control is not moved a second time');
+  page.healthy();
+  return { slides: 11, videoGallery: true, independentPanels: 3, nativeAndEditorNavigation: true };
+}
+
 async function editorLogicalGroupsScenario(page) {
   await page.navigate('/html-content-editor/');
   await page.clickText('Только необходимые', 'document.querySelector(".cookie-consent")');
@@ -1610,6 +1655,7 @@ async function main() {
     await runCase('HTML Editor: load/edit/Preview/clipboard', editorScenario);
     await runCase('HTML Editor: cached image bytes and bounded video thumbnails', editorMediaScenario);
     await runCase('HTML Editor: logical groups and Preview selection', editorLogicalGroupsScenario);
+    await runCase('HTML Editor: wrapped mixed media gallery and independent blocks', mixedGalleryScenario);
     await runCase('Shell navigation and help', shellScenario);
     await runCase('Consent UI with intercepted local probe SDK', consentScenario, { analytics: true });
     results.push({ name: 'Browser AVIF fallback fault injection', status: 'NOT TESTED',
@@ -1627,7 +1673,7 @@ async function main() {
       '\nPASS applies only to the named assertions. Real Yandex SDK revocation and browser fallback are NOT TESTED. No screenshots, HTML or downloads are uploaded.\n'];
     await appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n'));
   }
-  assert.ok(results.filter(r => r.status === 'PASS').length === 7 && !results.some(r => r.status === 'FAIL'),
+  assert.ok(results.filter(r => r.status === 'PASS').length === 8 && !results.some(r => r.status === 'FAIL'),
     'Mandatory browser smoke scenarios did not all pass');
 }
 

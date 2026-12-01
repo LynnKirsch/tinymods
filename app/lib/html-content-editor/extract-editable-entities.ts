@@ -618,6 +618,8 @@ function extractHtmlEditableEntities(source: string) {
   const entities: EditableEntity[] = [];
   const customVideos: CustomVideoOccurrence[] = [];
   const pendingVideoStoryImages: Array<{ imageEntityId: string; triggerTagStart: number }> = [];
+  const nativePosterImages: Array<{ parent: number; entity: EditableEntity }> = [];
+  const nativeVideos: Array<{ parent: number; poster?: EditableEntity }> = [];
   const stack: OpenElement[] = [];
   let cursor = 0;
 
@@ -706,7 +708,17 @@ function extractHtmlEditableEntities(source: string) {
     const linkRole = name === "a" ? linkRoleForAnchor(tag, tagStart) : undefined;
 
     if (name !== "svg") {
+      const firstEntity = entities.length;
       scanEditableAttributes(source, tag, tagStart, entities, imageContext, linkRole);
+      const parent = stack.at(-1)?.tagStart;
+      if (parent !== undefined) {
+        const added = entities.slice(firstEntity);
+        if (name === "video") nativeVideos.push({ parent, poster: added.find(entity => entity.kind === "poster") });
+        if (name === "img" && /(?:^|[-_:\\s])poster(?:$|[-_:\\s])/i.test(classAttributeValue(tag, tagStart))) {
+          const entity = added.find(entity => entity.kind === "src" && entity.context.type === "attribute" && entity.context.name === "src");
+          if (entity) nativePosterImages.push({ parent, entity });
+        }
+      }
       if (name === "img" && !hidden && storyTriggerAncestors.length === 1) {
         const triggerTagStart = stack.findLast(element => element.videoStoryTrigger)?.tagStart;
         if (triggerTagStart !== undefined) {
@@ -762,6 +774,16 @@ function extractHtmlEditableEntities(source: string) {
     cursor = tagEnd + 1;
   }
 
+  // Link an explicit sibling poster image only when its URL matches the unique
+  // native video's poster. Keep both source ranges; conflicting images stay independent.
+  for (const candidate of nativePosterImages) {
+    const siblings = nativeVideos.filter(video => video.parent === candidate.parent);
+    const poster = siblings.length === 1 ? siblings[0].poster : undefined;
+    if (!poster || !poster.displayValue || poster.displayValue !== candidate.entity.displayValue ||
+      poster.context.type !== "attribute" || candidate.entity.context.type !== "attribute") continue;
+    candidate.entity.context.mediaGroupId = poster.context.mediaGroupId;
+    candidate.entity.context.mediaRole = "video-poster";
+  }
   linkCustomVideoOccurrences(customVideos);
   const triggerByTagStart = new Map(customVideos.filter(item => item.trigger && !item.hidden)
     .map(item => [item.elementStart, item.entity]));

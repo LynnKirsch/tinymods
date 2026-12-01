@@ -40,7 +40,7 @@ export function isVideoEntity(entity: EditableEntity) {
 }
 
 function storyPosters(entities: EditableEntity[], mediaGroupId: string) {
-  return entities.filter(candidate => candidate.kind === "poster" &&
+  return entities.filter(candidate => (candidate.kind === "poster" || candidate.kind === "src") &&
     candidate.context.type === "attribute" && candidate.context.mediaRole === "video-poster" &&
     candidate.context.mediaGroupId === mediaGroupId);
 }
@@ -48,7 +48,7 @@ function storyPosters(entities: EditableEntity[], mediaGroupId: string) {
 export function linkedVideoEntities(entities: EditableEntity[], entity: EditableEntity) {
   const context = entity.context;
   if (context.type !== "attribute" || !context.mediaGroupId) return [entity];
-  if (entity.kind === "poster" && context.mediaRole === "video-poster") {
+  if ((entity.kind === "poster" || entity.kind === "src") && context.mediaRole === "video-poster") {
     const posters = storyPosters(entities, context.mediaGroupId);
     // Conflicting explicit posters are independent; never guess which one is authoritative.
     return posters.length > 1 && posters.every(poster => poster.displayValue === entity.displayValue)
@@ -145,7 +145,7 @@ function imageItemDetail(entity: EditableEntity & { kind: ImageEntityKind }) {
 }
 
 function imageGroupId(entity: EditableEntity & { kind: ImageEntityKind }, entities: EditableEntity[]) {
-  if (entity.kind === "poster") {
+  if (entity.kind === "poster" || (entity.context.type === "attribute" && entity.context.mediaRole === "video-poster")) {
     return `poster:${linkedVideoEntities(entities, entity)[0].id}`;
   }
   if (

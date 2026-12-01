@@ -415,8 +415,12 @@ export function detectSliderGroups(source: string, entities: EditableEntity[]) {
       slide.label = heading?.displayValue.trim().replace(/\s+/g, " ") || undefined;
     }
     group.slideEntityIds = group.slides.flatMap(slide => slide.entityIds);
-    group.mediaOnly = group.slides.every(slide => /^(img|picture|video)$/.test(
-      source.slice(slide.start).match(/^<([\w-]+)/)?.[1] ?? ""));
+    group.mediaOnly = group.slides.every(slide => {
+      const media = entities.filter(entity => slide.entityIds.includes(entity.id));
+      return /^(img|picture|video)$/.test(source.slice(slide.start).match(/^<([\w-]+)/)?.[1] ?? "") ||
+        (media.length > 0 && media.some(entity => /^(src|srcset|poster|background-image)$/.test(entity.kind)) &&
+          media.every(entity => /^(src|srcset|poster|background-image|alt)$/.test(entity.kind)));
+    });
   }
   return groups;
 }

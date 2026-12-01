@@ -693,6 +693,9 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
     [extraction.entities, extraction.videoStoryByImageEntityId, imageGroups],
   );
   const videoStoryEntityByEntityId = videoStories.storyEntityByEntityId;
+  const allVideoStoryEntityByEntityId = useMemo(() =>
+    composeVideoStories(groupImageEntities(extraction.entities), extraction.entities, extraction.videoStoryByImageEntityId).storyEntityByEntityId,
+    [extraction.entities, extraction.videoStoryByImageEntityId]);
   const standaloneImageGroups = useMemo(
     () => imageGroups.filter(group => !videoStories.relatedGroupIds.has(group.id) &&
       !group.items.some(item => isVideoEntity(item.entity))),
@@ -848,7 +851,7 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
           value={valueFor(entity)}
           onChange={(event) => updateValue(entity, event.target.value)}
           onFocus={() => {
-            const storyVideoId = videoStoryEntityByEntityId.get(entity.id);
+            const storyVideoId = allVideoStoryEntityByEntityId.get(entity.id);
             if (storyVideoId) onSelectVideo(block.id, storyVideoId);
           }}
           aria-invalid={issue ? true : undefined}
@@ -933,6 +936,11 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
               slideEntities.filter((entity) => !isImageGroupEntity(entity)),
             );
             const slideImageGroups = groupImageEntities(slideEntities.filter(isImageGroupEntity));
+            const hasVideo = slideEntities.some(isVideoEntity);
+            if (hasVideo) {
+              const priority = (group: ImageGroup) => group.title === "Видео" ? 0 : group.title === "Постер к видео" ? 1 : 2;
+              slideImageGroups.sort((left, right) => priority(left) - priority(right));
+            }
             const issueCount = blockingValidationIssues.filter((issue) =>
               slide.entityIds.includes(issue.entityId),
             ).length;
@@ -954,7 +962,7 @@ function BlockFields({ block, index, codeActionsTarget, selected, onChange, send
                 {...slideGroupInteractionProps(group.id, slide)}
               >
                 <summary onClick={() => activateSlide(group.id, slide)}>
-                  <span>{slide.label ?? `${group.mediaOnly ? "Фото" : "Слайд"} ${slide.index + 1}`}</span>
+                  <span>{slide.label ?? `${group.mediaOnly ? hasVideo ? "Видео" : "Фото" : "Слайд"} ${slide.index + 1}`}</span>
                   {issueCount > 0 ? <em>{issueCount} ошибка</em> : null}
                 </summary>
                 <div className={styles.slideGroupBody}>
