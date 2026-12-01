@@ -23,7 +23,6 @@ function TutorialArtwork({ artwork }: { artwork: NonNullable<VideoProps["posterA
       </defs>
       <rect width="1672" height="941" fill={`url(#${gradient})`} />
       <circle cx="1585" cy="-8" r="282" stroke="#dbe6fe" strokeWidth="1.5" fill="none" />
-      <rect x="629.5" y="256.5" width="413" height="60" rx="30" fill="#eff4ff" stroke="#d3e1ff" strokeWidth="2" />
       <text x="836" y="295" textAnchor="middle" fontSize="23" fontWeight="700"
         letterSpacing="3" textLength="350" lengthAdjust="spacingAndGlyphs" fill="#3666fb">TINYMODS · ИНСТРУКЦИЯ</text>
       {editor ? <>
@@ -57,10 +56,91 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [ratio, setRatio] = useState(16 / 9);
+  const [scrubbing, setScrubbing] = useState<0 | -1 | 1>(0);
+  const scrubRef = useRef<{ direction: -1 | 1; requestId: number } | null>(null);
+  const scrubGeneration = useRef(0);
+  const requestedDirection = useRef<0 | -1 | 1>(0);
+  const scrubSpeed = 4;
+
+  function stopScrubbing() {
+    scrubGeneration.current += 1;
+    if (scrubRef.current) cancelAnimationFrame(scrubRef.current.requestId);
+    scrubRef.current = null;
+    requestedDirection.current = 0;
+    setScrubbing(0);
+  }
+
+  function navigate(direction: -1 | 1) {
+    const video = videoRef.current;
+    if (!video) return;
+    if (requestedDirection.current === direction) {
+      stopScrubbing();
+      return;
+    }
+
+    stopScrubbing();
+    const generation = scrubGeneration.current;
+    requestedDirection.current = direction;
+    setScrubbing(direction);
+    setFailed(false);
+
+    const begin = () => {
+      if (generation !== scrubGeneration.current || !video.isConnected) return;
+      const duration = video.duration;
+      if (!Number.isFinite(duration) || duration <= 0) {
+        stopScrubbing();
+        setLoading(false);
+        setFailed(true);
+        return;
+      }
+
+      video.pause();
+      setLoading(false);
+      setHasPlayed(true);
+      const beganAt = performance.now();
+      const initialTime = video.currentTime;
+      const state: { direction: -1 | 1; requestId: number } = { direction, requestId: 0 };
+      scrubRef.current = state;
+      let lastSeekAt = -Infinity;
+
+      const advance = (now: number) => {
+        if (generation !== scrubGeneration.current || scrubRef.current !== state) return;
+        const position = Math.max(0, Math.min(
+          duration,
+          initialTime + direction * scrubSpeed * (now - beganAt) / 1000,
+        ));
+        const atBoundary = position === 0 || position === duration;
+        if ((now - lastSeekAt >= 85 && !video.seeking) || atBoundary) {
+          video.currentTime = position;
+          lastSeekAt = now;
+        }
+        if (atBoundary) {
+          stopScrubbing();
+          return;
+        }
+        state.requestId = requestAnimationFrame(advance);
+      };
+      state.requestId = requestAnimationFrame(advance);
+    };
+
+    if (!video.getAttribute("src") || video.error) {
+      video.src = source;
+      video.load();
+    }
+    if (video.readyState >= HTMLMediaElement.HAVE_METADATA) begin();
+    else {
+      setLoading(true);
+      video.addEventListener("loadedmetadata", begin, { once: true });
+    }
+  }
 
   useEffect(() => {
     const video = videoRef.current;
     return () => {
+      scrubGeneration.current += 1;
+      if (scrubRef.current) cancelAnimationFrame(scrubRef.current.requestId);
+      scrubRef.current = null;
+      requestedDirection.current = 0;
       if (!video) return;
       video.pause();
       video.removeAttribute("src");
@@ -71,6 +151,7 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
   function toggle() {
     const video = videoRef.current;
     if (!video) return;
+    stopScrubbing();
     if (!video.paused && !video.ended) { video.pause(); return; }
     setFailed(false);
     setLoading(true);
@@ -84,6 +165,7 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
 
   return (
     <div className={styles.player} data-instruction-player data-playing={playing}
+      data-scrubbing={scrubbing}
       style={{ "--tutorial-ratio": ratio } as CSSProperties}>
       <video ref={videoRef} poster={withBasePath(poster)} preload="none" playsInline
         aria-label={title}
@@ -93,8 +175,8 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
         }}
         onPlaying={() => { setHasPlayed(true); setPlaying(true); setLoading(false); }}
         onPause={() => { setPlaying(false); setLoading(false); }}
-        onEnded={() => { setPlaying(false); setLoading(false); }}
-        onError={() => { setFailed(true); setLoading(false); setPlaying(false); }}
+        onEnded={() => { stopScrubbing(); setPlaying(false); setLoading(false); }}
+        onError={() => { stopScrubbing(); setFailed(true); setLoading(false); setPlaying(false); }}
       />
       {posterArtwork && !hasPlayed ? <TutorialArtwork artwork={posterArtwork} /> : null}
       <button type="button" className={styles.playToggle} onClick={toggle}
@@ -104,6 +186,16 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
             {playing ? <path d="M7 5h4v14H7zm6 0h4v14h-4z" /> : <path d="M9 5.5 20 12 9 18.5z" />}
           </svg>
         </span>
+      </button>
+      <button type="button" className={styles.seekBack} onClick={() => navigate(-1)}
+        aria-label={scrubbing === -1 ? "Остановить перемотку назад" : "Перемотать к началу со скоростью 4×"}
+        aria-pressed={scrubbing === -1} title="Назад · 4×">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.5 5.5 7 12l9.5 6.5v-13Z" /></svg>
+      </button>
+      <button type="button" className={styles.seekForward} onClick={() => navigate(1)}
+        aria-label={scrubbing === 1 ? "Остановить перемотку вперёд" : "Перемотать к концу со скоростью 4×"}
+        aria-pressed={scrubbing === 1} title="Вперёд · 4×">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7.5 5.5 17 12l-9.5 6.5v-13Z" /></svg>
       </button>
       {loading && !playing ? <span className={styles.loading} role="status">Загрузка видео…</span> : null}
       {failed ? <div className={styles.error} role="status">Не удалось загрузить видео. <a href={fallbackUrl} target="_blank" rel="noopener noreferrer">Смотреть в Dropbox</a></div> : null}
