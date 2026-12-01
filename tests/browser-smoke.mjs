@@ -1083,7 +1083,9 @@ async function editorScenario(page) {
         text: line.textContent, block: getComputedStyle(line).display === 'block',
         singleLine: line.getBoundingClientRect().height <= parseFloat(getComputedStyle(line).lineHeight) + 1,
       })),
-      centered: Math.abs(rect.x + rect.width / 2 - innerWidth / 2) <= 2 && Math.abs(rect.y + rect.height / 2 - innerHeight / 2) <= 2,
+      // Layout viewport excludes the reserved vertical scrollbar gutter.
+      centered: Math.abs(rect.x + rect.width / 2 - document.documentElement.clientWidth / 2) <= 2 &&
+        Math.abs(rect.y + rect.height / 2 - document.documentElement.clientHeight / 2) <= 2,
       compact: rect.width <= 420 && rect.width < innerWidth };
   }, copyDialog), { count: 1, title: 'Ваш изменённый код скопирован в буфер обмена.',
     description: 'Перейдите на страницу редактора сайта и вставьте код в нужный блок.',
