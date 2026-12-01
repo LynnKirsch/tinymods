@@ -1916,11 +1916,18 @@ test("full composite heading replacement updates text and copyable markup", () =
   assert.ok(entity);
   const replacement = "Инструменты для разработчиков";
   assert.equal(compositeEditError(entity, replacement), null);
-  assert.equal(compositeEditSimplifiesFormatting(entity, replacement), true);
-  assert.equal(applySourcePatches(source, createEditableEntityPatches(entity, replacement)),
-    '<section><h1 class="hero-title">Инструменты для разработчиков</h1><p>Другой текст</p></section>');
-  assert.ok(applySourcePatches(source, createEditableEntityPatches(entity, 'Инструменты & <разработчиков>'))
-    .includes('Инструменты &amp; &lt;разработчиков&gt;</h1>'));
+  assert.equal(compositeEditSimplifiesFormatting(entity, replacement), false,
+    "a safely segmented replacement should retain its existing inline formatting");
+  const patched = applySourcePatches(source, createEditableEntityPatches(entity, replacement));
+  assert.ok(patched.includes('<strong>') && patched.includes('<span class="accent">'),
+    "existing formatted spans are preserved when a safe segment edit is possible");
+  assert.equal(extractEditableEntities(patched).find(item => item.kind === "text" && item.context.tagName === "h1")?.displayValue,
+    replacement);
+  assert.ok(patched.endsWith('<p>Другой текст</p></section>'));
+  const escaped = applySourcePatches(source, createEditableEntityPatches(entity, 'Инструменты & <разработчиков>'));
+  assert.ok(escaped.includes('&amp;') && escaped.includes('&lt;разработчиков&gt;'), "HTML entities are encoded");
+  assert.equal(extractEditableEntities(escaped).find(item => item.kind === "text" && item.context.tagName === "h1")?.displayValue,
+    'Инструменты & <разработчиков>');
   const local = entity.displayValue.replace('больших идей', 'новых проектов');
   assert.equal(compositeEditSimplifiesFormatting(entity, local), false);
   assert.equal(applySourcePatches(source, createEditableEntityPatches(entity, local)),

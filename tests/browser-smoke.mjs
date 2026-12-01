@@ -1136,7 +1136,7 @@ async function editorScenario(page) {
     false, 'whole title replacement is accepted');
   await until(async () => {
     const rendered = await page.evaluatePreview('document.querySelector(".hero-title")?.textContent');
-    return rendered?.replace(/\\u00a0/g, ' ').trim() === replacement;
+    return rendered?.replace(/\u00a0/g, ' ').trim() === replacement;
   }, 'New heading is visible in sandbox Preview');
   assert.equal(await page.fn(() => [...document.querySelectorAll('[role="note"]')].some(el =>
     el.textContent.includes('Вся фраза заменена простым текстом'))), true);
