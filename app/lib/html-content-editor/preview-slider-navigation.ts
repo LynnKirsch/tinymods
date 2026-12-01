@@ -118,16 +118,16 @@ export function createLiveSliderNavigation(document: Document, groups: SliderGro
     const target = event.target;
     if (!(target instanceof Element)) return;
     const button = target.closest<HTMLElement>("button, [role=button]");
-    if (!button || button.matches(":disabled, [aria-disabled=true]")) return;
+    if (!button || button.matches(":disabled, [aria-disabled=true]") || button.closest("[data-tinymods-slider-slide]")) return;
     const root = button.closest("[data-tinymods-slider-root]");
     const group = groups.find(candidate => candidate.mediaOnly && rootFor(candidate) === root);
     if (!group || !view) return;
     const label = button.getAttribute("aria-label") ?? "";
     const classes = button.getAttribute("class") ?? "";
     const previous = button.matches("[data-prev], [data-slider-prev]") ||
-      /(?:^|[-_:\\s])(?:prev|previous)(?:$|[-_:\\s])/i.test(classes) || /^(?:previous|prev|предыдущ)/i.test(label);
+      /(?:^|[-_:\s])(?:prev|previous)(?:$|[-_:\s])/i.test(classes) || /^(?:previous|prev|предыдущ)/i.test(label);
     const next = button.matches("[data-next], [data-slider-next]") ||
-      /(?:^|[-_:\\s])next(?:$|[-_:\\s])/i.test(classes) || /^(?:next|следующ)/i.test(label);
+      /(?:^|[-_:\s])next(?:$|[-_:\s])/i.test(classes) || /^(?:next|следующ)/i.test(label);
     if (previous === next) return;
     const geometry = scrollGeometry(group);
     if (!geometry || !(next ? geometry.canNext : geometry.canPrev)) return;

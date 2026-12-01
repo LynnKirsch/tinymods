@@ -714,7 +714,7 @@ function extractHtmlEditableEntities(source: string) {
       if (parent !== undefined) {
         const added = entities.slice(firstEntity);
         if (name === "video") nativeVideos.push({ parent, poster: added.find(entity => entity.kind === "poster") });
-        if (name === "img" && /(?:^|[-_:\\s])poster(?:$|[-_:\\s])/i.test(classAttributeValue(tag, tagStart))) {
+        if (name === "img" && /(?:^|[-_:\s])poster(?:$|[-_:\s])/i.test(classAttributeValue(tag, tagStart))) {
           const entity = added.find(entity => entity.kind === "src" && entity.context.type === "attribute" && entity.context.name === "src");
           if (entity) nativePosterImages.push({ parent, entity });
         }

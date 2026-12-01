@@ -1422,7 +1422,8 @@ async function mixedGalleryScenario(page) {
   await page.clickText('Загрузить код', 'document.querySelector("#block-1-fragment-1").parentElement');
   await page.wait(() => document.querySelectorAll('[data-content-scroll] details').length === 11, 'All eleven media slides editable');
   await page.wait(() => document.querySelectorAll('section[aria-label="Предпросмотр видео"] button').length === 1, 'Inline lazy video appears in gallery');
-  assert.equal(await page.fn(() => Boolean(document.querySelector('section[aria-label="Предпросмотр видео"] video[poster]'))), true);
+  await page.fn(() => document.querySelector('section[aria-label="Предпросмотр видео"]').scrollIntoView({ block: 'center' }));
+  await page.wait(() => Boolean(document.querySelector('section[aria-label="Предпросмотр видео"] video[poster]')), 'Video gallery shows the poster');
   await page.clickText('+ ДОБАВИТЬ БЛОК');
   await page.clickText('+ ДОБАВИТЬ БЛОК');
   await page.wait(() => document.querySelectorAll('[aria-labelledby$="-code-actions-label"]').length === 3, 'Three code action groups');
