@@ -1327,15 +1327,54 @@ async function checkTutorialVideo(page) {
   await page.wait(() => !document.querySelector('#service-help-panel'), 'Instruction closes');
 }
 
+async function checkServiceNavigationGeometry(page, theme) {
+  step('centered service navigation / ' + theme);
+  for (const width of [320, 360, 390, 479, 480, 640, 960, 1199, 1200, 1440, 1920, 2560]) {
+    await page.send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
+    const layout = await page.fn(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const nav = document.querySelector('nav[aria-label="Сервисы Tinymods"]');
+      const brand = nav.children[0], scroller = nav.children[1], help = nav.children[2];
+      const links = [...scroller.querySelectorAll('a')];
+      const active = links.find(link => link.getAttribute('aria-current') === 'page');
+      const inactive = links.find(link => link !== active);
+      const n = nav.getBoundingClientRect(), a = links[0].getBoundingClientRect(), b = links.at(-1).getBoundingClientRect();
+      const style = element => getComputedStyle(element);
+      const overlap = (x, y) => x.left < y.right - 1 && x.right > y.left + 1 && x.top < y.bottom - 1 && x.bottom > y.top + 1;
+      const h = help.getBoundingClientRect(), logo = brand.getBoundingClientRect();
+      return {
+        theme: nav.dataset.uiTheme,
+        fullWidth: Math.abs(n.width - document.documentElement.clientWidth) <= 2,
+        centered: Math.abs((a.left + b.right) / 2 - (n.left + n.right) / 2) <= 2,
+        fits: scroller.scrollWidth <= scroller.clientWidth + 1 && a.left >= n.left && b.right <= n.right &&
+          h.left >= n.left && h.right <= n.right && logo.left >= n.left && logo.right <= n.right,
+        noOverlap: !overlap(logo,h) && !overlap(logo,a) && !overlap(logo,b) && !overlap(h,a) && !overlap(h,b),
+        flat: [nav, ...links].every(element => style(element).backgroundImage === 'none'),
+        samePalette: style(active).color === style(inactive).color &&
+          style(active).getPropertyValue('--ui-accent').trim() === style(inactive).getPropertyValue('--ui-accent').trim(),
+        distinguishable: style(active).backgroundColor !== style(inactive).backgroundColor,
+        marker: links.reduce((count, link) => count + link.querySelectorAll('[aria-hidden="true"]').length, 0) === 1 &&
+          Boolean(active.querySelector('[aria-hidden="true"]')),
+      };
+    });
+    assert.deepEqual(layout, { theme, fullWidth: true, centered: true, fits: true, noOverlap: true,
+      flat: true, samePalette: true, distinguishable: true, marker: true }, 'Navigation at ' + width + 'px');
+  }
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+}
+
 async function shellScenario(page) {
   await page.navigate('/');
   await page.wait(() => Boolean(document.querySelector('.dropzone')), 'Optimizer hydrated');
   await page.wait(() => Boolean(document.querySelector('.cookie-consent')), 'fresh Shell consent UI');
   await page.clickText('Только необходимые', 'document.querySelector(".cookie-consent")');
   await page.wait(() => !document.querySelector('.cookie-consent'), 'Shell banner dismissed');
+  await checkServiceNavigationGeometry(page, 'optima');
   await page.click('nav[aria-label="Сервисы Tinymods"] a[href^="/html-content-editor"]');
   await page.wait(() => location.pathname.replace(/\/$/, '') === '/html-content-editor' &&
     Boolean(document.querySelector('#block-1-fragment-1')), 'client navigation to Editor');
+  await checkServiceNavigationGeometry(page, 'editor');
   await checkHelp(page);
   await checkTutorialVideo(page);
   await page.click('nav[aria-label="Сервисы Tinymods"] a[href="/"]:not([aria-label])');
