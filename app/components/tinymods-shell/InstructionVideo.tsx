@@ -189,6 +189,46 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
     });
   }
 
+  function seekTo(value: number) {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return;
+    stopScrubbing();
+    const next = Math.max(0, Math.min(video.duration, value));
+    video.currentTime = next;
+    setCurrentTime(next);
+    setEnded(next === video.duration);
+  }
+
+  function trackMouse(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "mouse") return;
+    const previous = lastMousePosition.current;
+    lastMousePosition.current = { x: event.clientX, y: event.clientY };
+    if (playing && previous &&
+        (Math.abs(previous.x - event.clientX) > 2 || Math.abs(previous.y - event.clientY) > 2)) {
+      revealControls();
+    }
+  }
+
+  function onSurfaceClick(event: MouseEvent<HTMLButtonElement>) {
+    const touch = lastPointerType.current === "touch" && event.detail !== 0;
+    lastPointerType.current = null;
+    if (touch && playing && !controlsVisible) {
+      revealControls();
+      return;
+    }
+    toggle();
+  }
+
+  const showCenterPlay = !hasPlayed || ended;
+  const showToolbar = hasPlayed && !ended && (!playing || controlsVisible || scrubbing !== 0);
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const elapsed = Math.max(0, Math.min(safeDuration || currentTime, currentTime));
+  const progress = safeDuration ? elapsed / safeDuration * 100 : 0;
+  const formatTime = (seconds: number) => {
+    const value = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+    return Math.floor(value / 60) + ":" + String(value % 60).padStart(2, "0");
+  };
+
   return (
     <div className={styles.player} data-instruction-player data-playing={playing}
       data-scrubbing={scrubbing}
