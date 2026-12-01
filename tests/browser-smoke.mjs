@@ -1247,8 +1247,17 @@ async function checkTutorialVideo(page) {
   step('instruction video / local poster / play pause ended / nested dialog');
   const trigger = 'nav[aria-label="Сервисы Tinymods"] [aria-label="Справка текущего инструмента"] button:first-child';
   await page.click(trigger);
-  await page.wait(() => Boolean(document.querySelector('[data-instruction-video] video')), 'Tutorial video in instruction');
-  const inline = '[data-instruction-video] > [data-instruction-player]';
+  await page.wait(() => document.querySelectorAll('[data-instruction-video] > [data-instruction-player]').length === 2, 'Both tutorial videos in instruction');
+  assert.equal(await page.fn(() => {
+    const tutorials = [...document.querySelectorAll('[data-instruction-video]')];
+    const firstHeading = [...document.querySelectorAll('#service-help-panel h3')].find(heading => heading.textContent.startsWith('1.'));
+    return tutorials[0].dataset.instructionVideo === 'html-editor' &&
+      tutorials[1].dataset.instructionVideo === 'tilda-image-link' &&
+      Boolean(tutorials[0].compareDocumentPosition(firstHeading) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      tutorials.every(tutorial => tutorial.querySelector('svg[data-tutorial-artwork]')?.getAttribute('viewBox') === '0 0 1672 941' &&
+        !tutorial.querySelector('video').hasAttribute('src'));
+  }), true, 'Intro tutorial precedes step one and both posters are vector');
+  const inline = '[data-instruction-video="tilda-image-link"] > [data-instruction-player]';
   const modal = 'dialog[data-instruction-video-dialog][open]';
   await page.fn(selector => document.querySelector(selector).scrollIntoView({ block: 'center' }), inline);
   assert.equal(await page.fn(selector => {
@@ -1271,7 +1280,7 @@ async function checkTutorialVideo(page) {
     Object.defineProperty(HTMLMediaElement.prototype, 'src', {
       ...descriptor,
       set(value) {
-        if (value.includes('tinymods-tilda-tutorial-1.mp4')) {
+        if (/tinymods-tilda-tutorial-[12]\.mp4/.test(value)) {
           this.addEventListener('loadedmetadata', () => { this.playbackRate = .25; }, { once: true });
           return descriptor.set.call(this, url);
         }
@@ -1280,14 +1289,14 @@ async function checkTutorialVideo(page) {
     });
   }, smokeClip.toString('base64'));
   await page.click(inline + ' button[aria-label="Воспроизвести видео"]');
-  await page.wait(() => document.querySelector('[data-instruction-video] > [data-instruction-player]')?.dataset.playing === 'true', 'Tutorial plays on click');
-  await page.wait(() => !document.querySelector('[data-instruction-video] > [data-instruction-player] [data-tutorial-artwork]'), 'Inline vector cover is removed on playback');
+  await page.wait(() => document.querySelector('[data-instruction-video="tilda-image-link"] > [data-instruction-player]')?.dataset.playing === 'true', 'Tutorial plays on click');
+  await page.wait(() => !document.querySelector('[data-instruction-video="tilda-image-link"] > [data-instruction-player] [data-tutorial-artwork]'), 'Inline vector cover is removed on playback');
   await page.fn(selector => document.querySelector(selector + ' button').click(), inline);
-  await page.wait(() => document.querySelector('[data-instruction-video] > [data-instruction-player] video')?.paused, 'Tutorial pauses');
+  await page.wait(() => document.querySelector('[data-instruction-video="tilda-image-link"] > [data-instruction-player] video')?.paused, 'Tutorial pauses');
   await page.fn(selector => document.querySelector(selector + ' button').click(), inline);
-  await page.wait(() => document.querySelector('[data-instruction-video] > [data-instruction-player] video')?.ended, 'Tutorial ends without looping');
-  await page.wait(() => Boolean(document.querySelector('[data-instruction-video] > [data-instruction-player] button[aria-label="Воспроизвести видео"]')), 'Play icon returns at end');
-  await page.fn(() => [...document.querySelectorAll('[data-instruction-video] > button')][0].click());
+  await page.wait(() => document.querySelector('[data-instruction-video="tilda-image-link"] > [data-instruction-player] video')?.ended, 'Tutorial ends without looping');
+  await page.wait(() => Boolean(document.querySelector('[data-instruction-video="tilda-image-link"] > [data-instruction-player] button[aria-label="Воспроизвести видео"]')), 'Play icon returns at end');
+  await page.fn(() => document.querySelector('[data-instruction-video="tilda-image-link"] > button').click());
   await page.wait(() => Boolean(document.querySelector('dialog[data-instruction-video-dialog]:modal')), 'Separate centered modal');
   assert.equal(await page.fn(selector => {
     const dialog = document.querySelector(selector);
@@ -1317,6 +1326,17 @@ async function checkTutorialVideo(page) {
   await page.click(modal + ' button[aria-label="Закрыть видео"]');
   await page.wait(() => !document.querySelector('dialog[data-instruction-video-dialog]'), 'Video modal closes');
   assert.equal(await page.fn(() => Boolean(document.querySelector('#service-help-panel:modal'))), true, 'Instruction remains open');
+  const intro = '[data-instruction-video="html-editor"] > [data-instruction-player]';
+  await page.fn(selector => document.querySelector(selector).scrollIntoView({ block: 'center' }), intro);
+  await page.click(intro + ' button[aria-label="Воспроизвести видео"]');
+  await page.wait(() => document.querySelector('[data-instruction-video="html-editor"] > [data-instruction-player]')?.dataset.playing === 'true', 'Intro video plays');
+  await page.fn(() => document.querySelector('[data-instruction-video="html-editor"] > button').click());
+  await page.wait(() => Boolean(document.querySelector('dialog[data-instruction-video-dialog]:modal svg[data-tutorial-artwork="html-editor"]')), 'Intro opens its own vector poster in modal');
+  assert.equal(await page.fn(() => document.querySelector('[data-instruction-video="html-editor"] video').paused), true, 'Opening enlarged intro pauses inline video');
+  await page.click(modal + ' button[aria-label="Воспроизвести видео"]');
+  await page.wait(() => document.querySelector('dialog[data-instruction-video-dialog] [data-instruction-player]')?.dataset.playing === 'true', 'Enlarged intro video plays');
+  await page.click(modal + ' button[aria-label="Закрыть видео"]');
+  await page.wait(() => !document.querySelector('dialog[data-instruction-video-dialog]'), 'Intro modal closes');
   await page.fn(() => {
     Object.defineProperty(HTMLMediaElement.prototype, 'src', window.__tutorialSrcDescriptor);
     URL.revokeObjectURL(window.__tutorialTestUrl);

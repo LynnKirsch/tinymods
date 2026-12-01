@@ -243,7 +243,17 @@ test("build-time help uses the prepared docs and shares the exact FAQ source wit
   assert.equal(editorBlocks.filter(block => block.kind === "heading").length, 12);
   const numbered = editorBlocks.filter(block => block.kind === "heading" && /^\d+\./.test(block.text));
   assert.deepEqual(numbered.map(block => Number(block.text.split(".")[0])), Array.from({ length: 11 }, (_, i) => i + 1));
-  const videoIndex = editorBlocks.findIndex(block => block.kind === "video");
+  const videos = editorBlocks.filter(block => block.kind === "video");
+  assert.equal(videos.length, 2);
+  const introIndex = editorBlocks.findIndex(block => block.kind === "video" && block.posterArtwork === "html-editor");
+  assert.equal(editorBlocks[introIndex - 2].text, "**Как работать с редактором HTML в сервисе TinyMods**");
+  assert.equal(editorBlocks[introIndex - 1].text, "Меняйте тексты, изображения и ссылки без ручного редактирования кода.");
+  assert.equal(editorBlocks[introIndex + 1].text, "1. Загрузите код блока");
+  assert.equal(new URL(videos[0].source).searchParams.get("raw"), "1");
+  assert.match(new URL(videos[0].source).pathname, /tinymods-tilda-tutorial-2\.mp4$/);
+  assert.equal(videos[0].poster, "/help/html-editor-tutorial-poster.svg");
+  assert.match(readFileSync(new URL("../public/help/html-editor-tutorial-poster.svg", import.meta.url), "utf8"), /viewBox="0 0 1672 941"/);
+  const videoIndex = editorBlocks.findIndex(block => block.kind === "video" && block.posterArtwork === "tilda-image-link");
   assert.equal(editorBlocks[videoIndex - 2].text, "7. Как загрузить изображение в Tilda и получить ссылку");
   assert.equal(editorBlocks[videoIndex - 1].text, "Ссылку на изображение можно вставить в любой код");
   assert.equal(editorBlocks[videoIndex + 1].text, "8. Предпросмотр справа");
