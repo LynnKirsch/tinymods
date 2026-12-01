@@ -43,8 +43,8 @@ function editThroughProductionHandler(item, entity, value) {
   const javascript = ts.transpileModule(handler, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   let result;
   let calls = 0;
-  const run = new Function("block", "extraction", "onChange", "setCopyFeedback", "editorEntityKey", "linkedVideoEntities", "compositeEditError", javascript + "return updateValue;");
-  run(item, { entities: extractEditableEntities(item.fragments[0].source) }, next => { result = next; calls++; }, () => {}, editorEntityKey, linkedVideoEntities, compositeEditError)(entity, value);
+  const run = new Function("block", "extraction", "onChange", "setCopyFeedback", "editorEntityKey", "linkedVideoEntities", "compositeEditError", "valueFor", "setCopiedCode", "setCopyUnlocked", javascript + "return updateValue;");
+  run(item, { entities: extractEditableEntities(item.fragments[0].source) }, next => { result = next; calls++; }, () => {}, editorEntityKey, linkedVideoEntities, compositeEditError, field => item.values[editorEntityKey(item.id, field.id)] ?? field.displayValue, () => {}, () => {})(entity, value);
   assert.equal(calls, 1, "One atomic update for every linked occurrence");
   return result;
 }
