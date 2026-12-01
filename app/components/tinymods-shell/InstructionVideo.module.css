@@ -11,6 +11,16 @@
   background: var(--ui-surface-2);
 }
 .player video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.dialogArtwork {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #f8fafc;
+  font-family: var(--ui-font-family);
+  pointer-events: none;
+}
 .playToggle {
   position: absolute; inset: 0;
   display: grid; place-items: center;

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export type FaqItem = { question: string; answer: string };
-export type HelpBlock = { kind: "paragraph" | "heading" | "subheading"; text: string } | { kind: "list"; ordered: boolean; items: string[] } | { kind: "video"; source: string; poster: string; fallbackUrl: string; title: string };
+export type HelpBlock = { kind: "paragraph" | "heading" | "subheading"; text: string } | { kind: "list"; ordered: boolean; items: string[] } | { kind: "video"; source: string; poster: string; fallbackUrl: string; title: string; dialogArtwork?: "tilda-image-link" };
 export type ServiceHelpContent = Record<"image-optimizer" | "html-content-editor", { instruction: HelpBlock[]; faq: FaqItem[] }>;
 
 export const IMAGE_OPTIMIZER_FAQ: FaqItem[] = [
@@ -25,6 +25,7 @@ const TILDA_IMAGE_TUTORIAL = {
   title: "Как загрузить изображение в Tilda и получить ссылку",
   source: "https://www.dropbox.com/scl/fi/1l880g8upujbpdx6j5b8v/tinymods-tilda-tutorial-1.mp4?rlkey=vsykztgnxtwohkseqs6571rkb&st=s4cbaskv&raw=1",
   poster: "/help/tilda-image-link-poster.webp",
+  dialogArtwork: "tilda-image-link",
   fallbackUrl: "https://www.dropbox.com/scl/fi/1l880g8upujbpdx6j5b8v/tinymods-tilda-tutorial-1.mp4?rlkey=vsykztgnxtwohkseqs6571rkb&st=s4cbaskv&dl=0",
 } as const;
 

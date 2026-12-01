@@ -1257,6 +1257,7 @@ async function checkTutorialVideo(page) {
     const panel = player.parentElement.parentElement;
     return !video.hasAttribute('src') && !video.loop && !video.autoplay &&
       video.getAttribute('poster').endsWith('/help/tilda-image-link-poster.webp') &&
+      !player.querySelector('[data-tutorial-artwork]') &&
       player.getBoundingClientRect().width < panel.clientWidth;
   }, inline), true);
   // Real playback using the existing synthetic clip, without external traffic in CI.
@@ -1294,8 +1295,22 @@ async function checkTutorialVideo(page) {
       Math.abs(rect.y + rect.height / 2 - document.documentElement.clientHeight / 2) <= 2 &&
       !dialog.querySelector('video').hasAttribute('src');
   }, modal), true, 'Modal tightly fits video and does not autoplay');
+  assert.equal(await page.fn(selector => {
+    const dialog = document.querySelector(selector);
+    const artwork = dialog.querySelector('svg[data-tutorial-artwork="tilda-image-link"]');
+    const video = dialog.querySelector('video');
+    const rect = artwork?.getBoundingClientRect();
+    const videoRect = video.getBoundingClientRect();
+    return artwork?.getAttribute('viewBox') === '0 0 1672 941' &&
+      artwork.textContent.includes('Как загрузить изображение') &&
+      artwork.textContent.includes('получить ссылку') &&
+      Math.abs(rect.width - videoRect.width) <= 1 &&
+      Math.abs(rect.height - videoRect.height) <= 1 &&
+      getComputedStyle(artwork).pointerEvents === 'none';
+  }, modal), true, 'Large dialog cover is vector artwork covering the whole video');
   await page.click(modal + ' button[aria-label="Воспроизвести видео"]');
   await page.wait(() => document.querySelector('dialog[data-instruction-video-dialog] [data-instruction-player]')?.dataset.playing === 'true', 'Modal video plays');
+  await page.wait(() => !document.querySelector('dialog[data-instruction-video-dialog] [data-tutorial-artwork]'), 'Vector cover is removed on playback');
   await page.click(modal + ' button[aria-label="Закрыть видео"]');
   await page.wait(() => !document.querySelector('dialog[data-instruction-video-dialog]'), 'Video modal closes');
   assert.equal(await page.fn(() => Boolean(document.querySelector('#service-help-panel:modal'))), true, 'Instruction remains open');

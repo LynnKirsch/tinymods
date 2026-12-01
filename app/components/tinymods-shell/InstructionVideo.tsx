@@ -1,14 +1,47 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { withBasePath } from "../../lib/site-url";
 import styles from "./InstructionVideo.module.css";
 
-type VideoProps = { source: string; poster: string; fallbackUrl: string; title: string };
+type VideoProps = { source: string; poster: string; fallbackUrl: string; title: string; dialogArtwork?: "tilda-image-link" };
 
-function Player({ source, poster, fallbackUrl, title, videoRef }: VideoProps & {
+// A resolution-independent recreation of the approved tutorial cover. The
+// existing local Onest font renders the text at the actual dialog size.
+function TildaImageLinkArtwork() {
+  const gradient = useId();
+  return (
+    <svg className={styles.dialogArtwork} data-tutorial-artwork="tilda-image-link"
+      viewBox="0 0 1672 941" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id={gradient} x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop stopColor="#f8fafc" />
+          <stop offset=".55" stopColor="#f9fafc" />
+          <stop offset="1" stopColor="#f0f4fe" />
+        </linearGradient>
+      </defs>
+      <rect width="1672" height="941" fill={`url(#${gradient})`} />
+      <circle cx="1585" cy="-8" r="282" stroke="#dbe6fe" strokeWidth="1.5" fill="none" />
+      <rect x="629.5" y="256.5" width="413" height="60" rx="30" fill="#eff4ff" stroke="#d3e1ff" strokeWidth="2" />
+      <text x="836" y="295" textAnchor="middle" fontSize="23" fontWeight="700"
+        letterSpacing="3" textLength="350" lengthAdjust="spacingAndGlyphs" fill="#3666fb">TINYMODS · ИНСТРУКЦИЯ</text>
+      <g fontSize="77" fontWeight="700" fill="#151c2b">
+        <text x="836" y="443" textAnchor="middle" textLength="1110" lengthAdjust="spacingAndGlyphs">Как загрузить изображение</text>
+        <text x="335" y="536" textLength="311" lengthAdjust="spacingAndGlyphs">в Tilda и</text>
+        <text x="672" y="536" textLength="670" lengthAdjust="spacingAndGlyphs" fill="#3666fb">получить ссылку</text>
+      </g>
+      <text x="836" y="649" textAnchor="middle" fontSize="35" fontWeight="500" textLength="925"
+        lengthAdjust="spacingAndGlyphs" fill="#68728b">Ссылку на изображение можно вставить в любой код</text>
+      <path d="M733 709h206" stroke="#3666fb" strokeWidth="5" />
+    </svg>
+  );
+}
+
+function Player({ source, poster, fallbackUrl, title, videoRef, dialogArtwork, expanded = false }: VideoProps & {
   videoRef: RefObject<HTMLVideoElement | null>;
+  expanded?: boolean;
 }) {
+  const [hasPlayed, setHasPlayed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -47,11 +80,12 @@ function Player({ source, poster, fallbackUrl, title, videoRef }: VideoProps & {
           const video = event.currentTarget;
           if (video.videoWidth && video.videoHeight) setRatio(video.videoWidth / video.videoHeight);
         }}
-        onPlaying={() => { setPlaying(true); setLoading(false); }}
+        onPlaying={() => { setHasPlayed(true); setPlaying(true); setLoading(false); }}
         onPause={() => { setPlaying(false); setLoading(false); }}
         onEnded={() => { setPlaying(false); setLoading(false); }}
         onError={() => { setFailed(true); setLoading(false); setPlaying(false); }}
       />
+      {expanded && dialogArtwork === "tilda-image-link" && !hasPlayed ? <TildaImageLinkArtwork /> : null}
       <button type="button" className={styles.playToggle} onClick={toggle}
         aria-label={playing ? "Пауза" : "Воспроизвести видео"} aria-busy={loading}>
         <span className={styles.playIcon}>
@@ -84,7 +118,7 @@ function VideoDialog({ onClose, ...props }: VideoProps & { onClose: () => void }
       data-instruction-video-dialog
       onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }}
       onKeyDown={event => event.stopPropagation()}>
-      <Player {...props} videoRef={videoRef} />
+      <Player {...props} videoRef={videoRef} expanded />
       <button type="button" className={styles.close} aria-label="Закрыть видео" onClick={onClose}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <path d="m6 6 12 12M18 6 6 18" />
