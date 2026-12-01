@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export type FaqItem = { question: string; answer: string };
-export type HelpBlock = { kind: "paragraph" | "heading" | "subheading"; text: string } | { kind: "list"; ordered: boolean; items: string[] };
+export type HelpBlock = { kind: "paragraph" | "heading" | "subheading"; text: string } | { kind: "list"; ordered: boolean; items: string[] } | { kind: "video"; source: string; poster: string; fallbackUrl: string; title: string };
 export type ServiceHelpContent = Record<"image-optimizer" | "html-content-editor", { instruction: HelpBlock[]; faq: FaqItem[] }>;
 
 export const IMAGE_OPTIMIZER_FAQ: FaqItem[] = [
@@ -17,8 +17,16 @@ export const HTML_EDITOR_FAQ: FaqItem[] = [
   { question: "Чем «Добавить код к блоку» отличается от «Добавить блок»?", answer: "Первое действие добавляет ещё одну часть кода к тому же блоку. Второе создаёт отдельный блок страницы. Все загруженные блоки показываются в одном предпросмотре." },
   { question: "Почему не работает слайдер или меню?", answer: "Для интерактивных элементов нужен их JavaScript. Добавьте его к блоку или в общий JS сайта — в соответствии с тем, где он подключён на исходной странице." },
   { question: "Что делает замок у общих стилей и скриптов?", answer: "Закреплённые общие стили и скрипты сохраняются при замене композиции и продолжают участвовать в предпросмотре." },
-  { question: "Когда можно скопировать изменённый блок?", answer: "Кнопка «Скопировать код блока» появляется после изменения содержимого. Она копирует текущий код этого блока. «Сбросить» возвращает исходные значения." },
+  { question: "Когда можно скопировать изменённый блок?", answer: "Кнопка «Скопировать код блока» активируется после изменения содержимого. После успешного копирования она блокируется. Для повторного копирования нажмите замочек рядом с кнопкой. «Сбросить» возвращает исходные значения." },
 ];
+
+const TILDA_IMAGE_TUTORIAL = {
+  kind: "video",
+  title: "Как загрузить изображение в Tilda и получить ссылку",
+  source: "https://www.dropbox.com/scl/fi/1l880g8upujbpdx6j5b8v/tinymods-tilda-tutorial-1.mp4?rlkey=vsykztgnxtwohkseqs6571rkb&st=s4cbaskv&raw=1",
+  poster: "/help/tilda-image-link-poster.webp",
+  fallbackUrl: "https://www.dropbox.com/scl/fi/1l880g8upujbpdx6j5b8v/tinymods-tilda-tutorial-1.mp4?rlkey=vsykztgnxtwohkseqs6571rkb&st=s4cbaskv&dl=0",
+} as const;
 
 // Only the prepared instruction Markdown subset is needed: headings, paragraphs,
 // ordered/unordered lists and inline emphasis. Parsing runs on the server at build.
@@ -29,6 +37,7 @@ export function parseInstructionMarkdown(markdown: string): HelpBlock[] {
   const flush = () => { if (paragraph.length) blocks.push({ kind: "paragraph", text: paragraph.join(" ") }); paragraph = []; };
   for (const line of lines) {
     const text = line.trim();
+    if (text === "<!-- tutorial:tilda-image-link -->") { flush(); blocks.push(TILDA_IMAGE_TUTORIAL); continue; }
     if (!text || /^#\s|^---$/.test(text)) { flush(); continue; }
     const heading = /^(#{2,3})\s+(.+)$/.exec(text);
     if (heading) { flush(); blocks.push({ kind: heading[1].length === 2 ? "heading" : "subheading", text: heading[2] }); continue; }

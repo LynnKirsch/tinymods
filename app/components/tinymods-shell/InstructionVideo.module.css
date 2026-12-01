@@ -1,0 +1,72 @@
+.tutorial {
+  width: min(92%, 480px);
+  margin: 0 0 var(--ui-space-24);
+}
+.player {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--tutorial-ratio, 1.7777778);
+  overflow: hidden;
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-2);
+}
+.player video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.playToggle {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  width: 100%; padding: 0; border: 0;
+  background: transparent; cursor: pointer;
+}
+.playIcon {
+  display: grid; place-items: center; width: 56px; height: 56px;
+  border-radius: 50%; color: var(--ui-accent-ink);
+  background: rgba(255, 255, 255, .95);
+  box-shadow: 0 4px 20px rgba(23, 35, 63, .18);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.playIcon svg { width: 26px; height: 26px; }
+.player[data-playing="true"] .playIcon { opacity: 0; }
+.player[data-playing="true"] .playToggle:hover .playIcon,
+.player[data-playing="true"] .playToggle:focus-visible .playIcon,
+.playToggle:focus-visible .playIcon { opacity: 1; }
+.playToggle:hover .playIcon { transform: scale(1.05); }
+.playToggle:focus-visible { outline: 3px solid var(--ui-focus-ring); outline-offset: -4px; }
+.expand {
+  display: inline-block; margin: 12px 0 0; padding: 0; border: 0;
+  color: var(--ui-accent-ink); background: transparent;
+  font: inherit; font-size: 14px; text-decoration: underline;
+  text-underline-offset: 3px; cursor: pointer; text-align: left;
+}
+.loading, .error {
+  position: absolute; left: 8px; right: 8px; bottom: 8px;
+  padding: 8px; border-radius: 8px;
+  background: var(--ui-surface-1); color: var(--ui-text-primary);
+  font-size: 13px; text-align: center;
+}
+.loading { pointer-events: none; }
+.error a { color: var(--ui-accent-ink); }
+.dialog {
+  position: fixed; inset: 0; margin: auto;
+  width: max-content; height: max-content;
+  max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px);
+  padding: 0; border: 0; overflow: visible;
+  background: transparent; border-radius: var(--ui-radius-md);
+  box-shadow: var(--ui-shadow-md);
+}
+.dialog::backdrop { background: rgba(20, 29, 45, .76); }
+.dialog .player {
+  width: min(1200px, calc(100vw - 32px), calc((100dvh - 32px) * var(--tutorial-ratio, 1.7777778)));
+  max-width: 100%;
+}
+.close {
+  position: absolute; top: 10px; right: 10px;
+  display: grid; place-items: center; width: 40px; height: 40px;
+  border: 0; border-radius: 50%; padding: 0;
+  background: rgba(255, 255, 255, .96); color: var(--ui-text-primary);
+  cursor: pointer; box-shadow: 0 2px 12px rgba(23, 35, 63, .16);
+}
+.close svg { width: 20px; height: 20px; }
+.close:focus-visible { outline: 3px solid var(--ui-focus-ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .playIcon { transition: none; }
+}
