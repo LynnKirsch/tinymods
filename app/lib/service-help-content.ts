@@ -32,10 +32,10 @@ const TILDA_IMAGE_TUTORIAL = {
 const HTML_EDITOR_TUTORIAL = {
   kind: "video",
   title: "Как работать с редактором HTML в сервисе TinyMods",
-  source: "https://www.dropbox.com/scl/fi/jrc5rlllvxt9sqddx51jj/tinymods-tilda-tutorial-2.mp4?rlkey=3wlg7mxkb2tbyh4rmmrlqg5sr&st=0k2yeszs&raw=1",
+  source: "https://www.dropbox.com/scl/fi/2p9hkk7gyevqe6zxkx70d/tinymods-tilda-tutorial-2.mp4?rlkey=wl5g0lv29y3z0bm19v1821kz8&st=i9ontjbp&raw=1",
   poster: "/help/html-editor-tutorial-poster.svg",
   posterArtwork: "html-editor",
-  fallbackUrl: "https://www.dropbox.com/scl/fi/jrc5rlllvxt9sqddx51jj/tinymods-tilda-tutorial-2.mp4?rlkey=3wlg7mxkb2tbyh4rmmrlqg5sr&st=0k2yeszs&dl=0",
+  fallbackUrl: "https://www.dropbox.com/scl/fi/2p9hkk7gyevqe6zxkx70d/tinymods-tilda-tutorial-2.mp4?rlkey=wl5g0lv29y3z0bm19v1821kz8&st=i9ontjbp&dl=0",
 } as const;
 
 // Only the prepared instruction Markdown subset is needed: headings, paragraphs,
