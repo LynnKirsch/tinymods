@@ -521,9 +521,15 @@
 }
 .copySuccessDialog h2 {
   margin: 0;
-  font-size: 19px;
+  font-size: clamp(16px, 4.5vw, 19px);
   font-weight: var(--ui-weight-heading);
   line-height: 1.4;
+}
+.copySuccessDialog h2 span {
+  display: block;
+}
+@media (max-width: 359px) {
+  .copySuccessDialog { padding-inline: 16px; }
 }
 .copySuccessDialog p {
   margin: 12px 0 0;

@@ -518,7 +518,7 @@ function CopySuccessDialog({ onClose }: { onClose: () => void }) {
           <path d="m6 6 12 12M18 6 6 18" />
         </svg>
       </button>
-      <h2 id="copy-success-title">Ваш изменённый код скопирован в буфер обмена.</h2>
+      <h2 id="copy-success-title"><span>Ваш изменённый код</span>{" "}<span>скопирован в буфер обмена.</span></h2>
       <p id="copy-success-description">Перейдите на страницу редактора сайта и вставьте код в нужный блок.</p>
     </dialog>,
     document.body,
