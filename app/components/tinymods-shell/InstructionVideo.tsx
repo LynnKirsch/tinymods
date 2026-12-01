@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject, type PointerEvent, type MouseEvent } from "react";
 import { withBasePath } from "../../lib/site-url";
 import styles from "./InstructionVideo.module.css";
 
@@ -56,11 +56,32 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [ratio, setRatio] = useState(16 / 9);
+  const [ended, setEnded] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [controlsVisible, setControlsVisible] = useState(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastMousePosition = useRef<{x:number; y:number} | null>(null);
+  const lastPointerType = useRef<string | null>(null);
   const [scrubbing, setScrubbing] = useState<0 | -1 | 1>(0);
   const scrubRef = useRef<{ direction: -1 | 1; requestId: number } | null>(null);
   const scrubGeneration = useRef(0);
   const requestedDirection = useRef<0 | -1 | 1>(0);
   const scrubSpeed = 4;
+
+  // Visibility depends on real movement, not hover or a stationary cursor.
+  function clearHideTimer() {
+    if (hideTimer.current !== null) clearTimeout(hideTimer.current);
+    hideTimer.current = null;
+  }
+  function revealControls() {
+    clearHideTimer();
+    setControlsVisible(true);
+    hideTimer.current = setTimeout(() => {
+      setControlsVisible(false);
+      hideTimer.current = null;
+    }, 1500);
+  }
 
   function stopScrubbing() {
     scrubGeneration.current += 1;
@@ -82,6 +103,7 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
     const generation = scrubGeneration.current;
     requestedDirection.current = direction;
     setScrubbing(direction);
+    setEnded(false);
     setFailed(false);
 
     const begin = () => {
@@ -112,10 +134,12 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
         const atBoundary = position === 0 || position === duration;
         if ((now - lastSeekAt >= 85 && !video.seeking) || atBoundary) {
           video.currentTime = position;
+          setCurrentTime(position);
           lastSeekAt = now;
         }
         if (atBoundary) {
           stopScrubbing();
+          if (direction === 1) setEnded(true);
           return;
         }
         state.requestId = requestAnimationFrame(advance);
@@ -137,6 +161,7 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
   useEffect(() => {
     const video = videoRef.current;
     return () => {
+      clearHideTimer();
       scrubGeneration.current += 1;
       if (scrubRef.current) cancelAnimationFrame(scrubRef.current.requestId);
       scrubRef.current = null;
@@ -153,10 +178,11 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
     if (!video) return;
     stopScrubbing();
     if (!video.paused && !video.ended) { video.pause(); return; }
+    setEnded(false);
     setFailed(false);
     setLoading(true);
     if (!video.getAttribute("src") || video.error) video.src = source;
-    if (video.ended) video.currentTime = 0;
+    if (video.ended) { video.currentTime = 0; setCurrentTime(0); }
     void video.play().catch(error => {
       setLoading(false);
       if (error?.name !== "AbortError") setFailed(true);
