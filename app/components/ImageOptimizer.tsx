@@ -302,13 +302,8 @@ function commonReadyResultWidths(items: BatchItem[]) {
     .map((output) => output.width);
 }
 
-function hasSingleSharedReadyWidth(items: BatchItem[], commonWidths: number[]) {
-  if (items.length < 2 || commonWidths.length !== 1) return false;
-  const width = commonWidths[0];
-  return items.every((item) => {
-    const available = item.result?.results.filter((output) => output.variants.length > 0) ?? [];
-    return available.length === 1 && available[0].width === width;
-  });
+function hasUsefulSharedReadyWidths(items: BatchItem[], commonWidths: number[]) {
+  return items.length >= 2 && commonWidths.length >= 2;
 }
 
 function selectBatchResultWidth(item: BatchItem, width: number): BatchItem {
@@ -1425,7 +1420,7 @@ export default function ImageOptimizer() {
   }
 
   function applySharedResultWidth(width: number) {
-    if (working || !commonResultWidths.includes(width)) return;
+    if (working || !showResultSizeScope || !commonResultWidths.includes(width)) return;
     const snapshot = currentBatchSnapshot();
     const nextItems = batchItems.map((item) =>
       selectBatchResultWidth(snapshot?.id === item.id ? snapshot : item, width));
@@ -1450,7 +1445,7 @@ export default function ImageOptimizer() {
 
   function chooseResultWidth(width: number) {
     if (!result || working) return;
-    if (resultSizeScope === "all" && visibleBatchItems.length > 1) {
+    if (showResultSizeScope && resultSizeScope === "all") {
       applySharedResultWidth(width);
       return;
     }
@@ -1585,11 +1580,12 @@ export default function ImageOptimizer() {
     isDownloadableBatchItem(item, sizeScope === "all" && batchSize ? currentLimit : cropAvailableWidth(item)),
   );
   const readyBatchItemIds = readyBatchItems.map((item) => item.id);
-  const commonResultWidths = commonReadyResultWidths(visibleBatchItems);
-  const hideResultSizeScope = hasSingleSharedReadyWidth(visibleBatchItems, commonResultWidths);
-  const resultWidthChoices = resultSizeScope === "all" && visibleBatchItems.length > 1
+  const selectedReadyItems = readyBatchItems.filter((item) => selectedBatchItemIds.has(item.id));
+  const selectedReadyCount = selectedReadyItems.length;
+  const commonResultWidths = commonReadyResultWidths(selectedReadyItems);
+  const showResultSizeScope = hasUsefulSharedReadyWidths(selectedReadyItems, commonResultWidths);
+  const resultWidthChoices = showResultSizeScope && resultSizeScope === "all"
     ? commonResultWidths : result?.results.map((output) => output.width) ?? [];
-  const selectedReadyCount = readyBatchItemIds.filter((id) => selectedBatchItemIds.has(id)).length;
   const batchMasterChecked = readyBatchItemIds.length > 0 && selectedReadyCount === readyBatchItemIds.length;
   const batchMasterIndeterminate = selectedReadyCount > 0 && !batchMasterChecked;
   const batchDownloadOutputs = buildBatchDownloadSet(readyBatchItems, selectedBatchItemIds);
@@ -2336,7 +2332,7 @@ export default function ImageOptimizer() {
           ) : null}
           <div className="result-stage">
             <div className="comparison-preview">
-              {visibleBatchItems.length > 1 && !hideResultSizeScope ? (
+              {showResultSizeScope ? (
                 <div className="processing-scope result-size-scope" role="group" aria-label="Область выбора размера готовых файлов">
                   <button type="button" aria-pressed={resultSizeScope === "all"}
                     onClick={() => switchResultSizeScope("all")} disabled={working}>
@@ -2350,7 +2346,7 @@ export default function ImageOptimizer() {
               ) : null}
               <div className="preview-size-bar">
                 <span>
-                  <strong>{(hideResultSizeScope || resultSizeScope === "all") && visibleBatchItems.length > 1
+                  <strong>{showResultSizeScope && resultSizeScope === "all"
                     ? "Размер для всей очереди" : "Размер для просмотра и скачивания"}</strong>
                   <small>Исходный размер: {sourceInfo.width} × {sourceInfo.height} px · {formatBytes(file.size)}</small>
                 </span>
@@ -2368,7 +2364,7 @@ export default function ImageOptimizer() {
                     </button>
                   ))}
                   {!resultWidthChoices.length ? (
-                    <small className="result-size-unavailable">Нет общего готового размера. Выберите «По отдельности».</small>
+                    <small className="result-size-unavailable">Для этой фотографии пока нет готовых размеров.</small>
                   ) : null}
                 </div>
               </div>

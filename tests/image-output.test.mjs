@@ -981,23 +981,35 @@ test("ready output width applies to all photos by default; individual mode chang
     "mixed or missing outputs do not offer a misleading shared size");
 });
 
-test("one shared ready width hides the redundant result scope, without hiding genuine size choices", () => {
-  const context = productionFunctions(["commonReadyResultWidths", "hasSingleSharedReadyWidth"], {});
-  const item = (widths) => ({
-    result: widths === null ? null : { results: widths.map((width) => ({
+test("result scope needs two selected ready photos and two common widths", () => {
+  const context = productionFunctions(["commonReadyResultWidths", "hasUsefulSharedReadyWidths"], {});
+  const item = (id, widths) => ({
+    id, result: widths === null ? null : { results: widths.map((width) => ({
       width, variants: [{ format: "webp" }],
     })) },
   });
-  const hidden = (items) => context.hasSingleSharedReadyWidth(items, context.commonReadyResultWidths(items));
-  assert.equal(hidden([item([1200]), item([1200]), item([1200])]), true);
-  assert.equal(hidden([item([1200]), item([1200])]), true);
-  assert.equal(hidden([item([1200])]), false, "single-photo view already has no batch scope");
-  assert.equal(hidden([item([1200, 900]), item([1200, 900])]), false, "two ready widths need a choice");
-  assert.equal(hidden([item([1200]), item([900])]), false, "no common width requires individual view");
-  assert.equal(hidden([item([1200]), item(null)]), false, "incomplete queue must not hide its scope");
-  assert.match(componentSource, /visibleBatchItems\.length > 1 && !hideResultSizeScope/);
-  assert.doesNotMatch(componentSource, /Выбранный размер применяется к готовым файлам всей очереди/);
-  assert.doesNotMatch(componentSource, /Выбранный размер применяется только к текущей фотографии/);
+  const show = (items, selectedIds) => {
+    const selectedReady = items.filter((photo) => selectedIds.has(photo.id) &&
+      photo.result?.results.some((output) => output.variants.length > 0));
+    return context.hasUsefulSharedReadyWidths(selectedReady, context.commonReadyResultWidths(selectedReady));
+  };
+  const a = item("a", [1024, 768]), b = item("b", [1024, 768]), c = item("c", null);
+  assert.equal(show([a, b, c], new Set(["a"])), false, "one ready selected with two sizes");
+  assert.equal(show([a, b, c], new Set(["a", "b"])), true, "two ready selected despite unprocessed third");
+  assert.equal(show([a, b, c], new Set(["a", "c"])), false, "unchecked or unoptimized do not count");
+  assert.equal(show([item("a", [390]), item("b", [390])], new Set(["a", "b"])), false,
+    "two ready, only one available size");
+  assert.equal(show([item("a", [1024, 768]), item("b", [1024])], new Set(["a", "b"])), false,
+    "only one shared size");
+  assert.equal(show([item("a", [1024, 768]), item("b", [640, 480])], new Set(["a", "b"])), false,
+    "no shared size");
+  assert.equal(show([a, b, c], new Set()), false, "none selected");
+  assert.match(componentSource, /const selectedReadyItems = readyBatchItems\\.filter/);
+  assert.match(componentSource, /const showResultSizeScope = hasUsefulSharedReadyWidths/);
+  assert.match(componentSource, /\\{showResultSizeScope \\? \\(/);
+  assert.match(componentSource, /if \\(showResultSizeScope && resultSizeScope === "all"\\)/);
+  assert.match(componentSource, /const resultWidthChoices = showResultSizeScope && resultSizeScope === "all"/);
+  assert.doesNotMatch(componentSource, /hideResultSizeScope/);
 });
 
 test("ready-result scope is independently controlled and defaults to all", () => {
@@ -1005,7 +1017,7 @@ test("ready-result scope is independently controlled and defaults to all", () =>
   assert.match(componentSource, /className="processing-scope result-size-scope" role="group"/);
   assert.match(componentSource, /aria-pressed=\{resultSizeScope === "all"\}[\s\S]*?Для всей очереди/);
   assert.match(componentSource, /aria-pressed=\{resultSizeScope === "individual"\}[\s\S]*?По отдельности/);
-  assert.match(componentSource, /const resultWidthChoices = resultSizeScope === "all"/);
+  assert.match(componentSource, /const resultWidthChoices = showResultSizeScope && resultSizeScope === "all"/);
   assert.match(componentSource, /function chooseResultWidth\(width: number\)/);
 });
 

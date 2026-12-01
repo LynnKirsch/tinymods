@@ -796,6 +796,24 @@ async function batchScenario(page) {
   const activeReadyWidth = () => page.fn(() => Number(
     document.querySelector('.preview-size-bar button[aria-pressed="true"]')?.textContent.match(/\d+/)?.[0]));
   const smallReadyWidth = expectedWidths[0], largeReadyWidth = expectedWidths[1];
+  const toggleReadyPhoto = index => page.clickExpression(
+    `document.querySelectorAll('.results .result-photo-select')[${index}]`);
+  step('batch: hide result scope for just one selected ready photo');
+  await toggleReadyPhoto(1);
+  await toggleReadyPhoto(2);
+  assert.equal(await page.fn(() => document.querySelectorAll('.result-size-scope button').length), 0,
+    'one selected photo hides scope despite two ready sizes');
+  assert.deepEqual(await targetWidths(), expectedWidths, 'two choices remain for the single ready photo');
+  await chooseReadyWidth(smallReadyWidth);
+  assert.equal(await activeReadyWidth(), smallReadyWidth, 'single ready photo can change its preview size');
+  assert.equal(await page.fn(() => document.querySelector('.result-download-button')?.textContent.includes('3 файлов')), false,
+    'only one checked photo contributes to download');
+  await toggleReadyPhoto(1);
+  assert.equal(await page.fn(() => document.querySelectorAll('.result-size-scope button').length), 2,
+    'two selected ready photos restore scope with two common sizes');
+  assert.equal(await page.fn(() => document.querySelector('.result-size-scope button[aria-pressed="true"]')?.textContent.trim()),
+    'Для всей очереди', 'all is the initial result mode');
+  await toggleReadyPhoto(2);
   await chooseReadyWidth(smallReadyWidth);
   for (let index = 0; index < 3; index++) {
     await photo(index);
