@@ -21,19 +21,21 @@
   position: relative;
   z-index: 4;
   min-width: 0;
-  padding: 0 15px;
-  background: transparent;
+  width: 100%;
+  padding: 10px 15px;
+  background: var(--ui-surface-2);
+  border-bottom: 1px solid var(--ui-border);
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: var(--ui-space-8) var(--ui-space-16);
 }
 
 .brandLink {
-  grid-column: 1 / 5;
+  grid-column: 1;
   grid-row: 1;
   min-width: 0;
-  min-height: 48px;
+  min-height: 40px;
   max-width: 100%;
   display: inline-flex;
   align-items: center;
@@ -57,29 +59,31 @@
   grid-row: 2;
   min-width: 0;
   display: flex;
-  align-items: flex-start;
-  gap: var(--ui-space-6);
+  align-items: center;
+  justify-content: safe center;
+  gap: var(--ui-space-8);
   overflow-x: auto;
   overflow-y: hidden;
-  padding-bottom: 10px;
-  margin-bottom: -10px;
+  padding: 5px;
   scrollbar-width: thin;
 }
 
 .tab {
   position: relative;
-  min-height: 48px;
-  padding: 0 var(--ui-space-16) var(--ui-space-2);
+  min-height: 38px;
+  padding: var(--ui-space-8) var(--ui-space-16);
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
+  justify-content: center;
   gap: var(--ui-space-8);
-  border: 1px solid var(--ui-border);
-  border-radius: 0 0 var(--ui-radius-md) var(--ui-radius-md);
-  background: var(--ui-surface-1);
-  color: var(--ui-text-secondary);
+  border: 1px solid color-mix(in srgb, var(--ui-accent-border) 36%, var(--ui-surface-1));
+  border-radius: var(--ui-radius-md);
+  background: color-mix(in srgb, var(--ui-accent-soft) 44%, var(--ui-surface-1));
+  color: var(--ui-accent-ink);
   font: var(--ui-weight-control) var(--ui-font-12)/var(--ui-leading-control) var(--ui-font-family);
   text-decoration: none;
+  white-space: nowrap;
   transition:
     border-color var(--ui-motion-normal) var(--ui-ease),
     background-color var(--ui-motion-normal) var(--ui-ease),
@@ -87,9 +91,9 @@
 }
 
 .tab:hover {
-  border-color: var(--ui-border-strong);
-  background: var(--ui-surface-hover);
-  color: var(--ui-text-primary);
+  border-color: var(--ui-accent-border);
+  background: color-mix(in srgb, var(--ui-accent-soft) 78%, var(--ui-surface-1));
+  color: var(--ui-accent-ink);
 }
 
 .tab:focus-visible {
@@ -99,38 +103,17 @@
 
 .activeTab {
   border-color: var(--ui-accent-border);
-  background: var(--ui-gradient-soft);
+  background: var(--ui-accent-soft);
   color: var(--ui-accent-ink);
   font-weight: var(--ui-weight-heading);
 }
 
 .activeTab:hover {
   border-color: var(--ui-accent-hover);
-  background: var(--ui-gradient-soft);
-}
-
-.transitionRoot:global([data-ui-theme="editor"]) .activeTab,
-.transitionRoot:global([data-ui-theme="editor"]) .activeTab:hover {
   background: var(--ui-accent-soft);
 }
 
-
-/* Editor keeps its blue identity even when another service is selected. */
-.tab:global([data-ui-theme="editor"]) {
-  border-color: var(--ui-accent-border);
-  color: var(--ui-accent-ink);
-}
-
-.tab:global([data-ui-theme="editor"]):hover {
-  border-color: var(--ui-accent-hover);
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent-ink);
-}
-
-.activeTab:global([data-ui-theme="editor"]) {
-  background: var(--ui-accent-soft);
-}
-
+/* Both buttons inherit the current service's palette from the navigation. */
 .tabAccent {
   width: var(--ui-space-8);
   height: var(--ui-space-8);
@@ -143,23 +126,19 @@
   display: none;
 }
 
-.helpActions { grid-column: 5 / -1; grid-row: 1; justify-self: end; display: flex; flex: 0 0 auto; align-items: center; gap: var(--ui-space-8); padding-top: var(--ui-space-6); }
+.helpActions { grid-column: 2; grid-row: 1; justify-self: end; display: flex; flex: 0 0 auto; align-items: center; gap: var(--ui-space-8); }
 .helpActions button, .helpPanelTabs button { min-height: var(--ui-button-h); padding: var(--ui-space-8) var(--ui-space-12); border: 1px solid transparent; border-radius: var(--ui-radius-sm); background: transparent; color: var(--ui-text-secondary); font: var(--ui-weight-control) var(--ui-font-12)/var(--ui-leading-control) var(--ui-font-family); cursor: pointer; }
 .helpActions button:hover, .helpPanelTabs button:hover { background: var(--ui-surface-hover); color: var(--ui-text-primary); }
 .helpActions button:focus-visible, .helpPanelTabs button:focus-visible { outline: 3px solid var(--ui-focus-ring); outline-offset: 2px; }
 .helpPanelTabs { display: flex; flex-wrap: wrap; gap: var(--ui-space-8); margin-top: var(--ui-space-16); }
 .helpPanelTabs button[aria-pressed="true"] { border-color: var(--ui-accent-border); background: var(--ui-surface-1); color: var(--ui-accent-ink); }
 
-@media (min-width: 960px) {
-  .tabs { grid-template-columns: auto minmax(0, 1fr); column-gap: 48px; }
-  .brandLink { grid-column: 1; }
-  .tabScroller { grid-column: 2; grid-row: 1; }
-  .helpActions { grid-column: 2; grid-row: 2; padding-top: 0; }
-}
-
 @media (min-width: 1200px) {
-  .tabs { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .helpActions { grid-column: 3; grid-row: 1; padding-top: var(--ui-space-6); }
+  /* Equal side tracks keep the service buttons at the true center even when
+     the brand and help controls have different widths. */
+  .tabs { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .tabScroller { grid-column: 2; grid-row: 1; justify-self: center; }
+  .helpActions { grid-column: 3; grid-row: 1; }
 }
 
 .content {
@@ -218,17 +197,12 @@
 }
 
 @media (max-width: 479px) {
-  .tabs { column-gap: var(--ui-space-8); }
-  .brandLink { grid-column: 1 / 6; min-height: 43px; }
-  .brandLink img { width: 128px; }
-  .tabScroller { grid-column: 6 / -1; grid-row: 1; }
-  .helpActions { grid-column: 1 / -1; grid-row: 2; padding-top: 0; }
-
-  .tab {
-    min-height: 43px;
-    padding-inline: 13px;
-  }
-
+  .tabs { column-gap: var(--ui-space-8); padding-block: 8px; }
+  .brandLink { min-height: 36px; }
+  .brandLink img { width: 112px; }
+  .helpActions { gap: var(--ui-space-2); }
+  .helpActions button { padding-inline: var(--ui-space-6); font-size: 11px; }
+  .tab { min-height: 36px; padding-inline: 16px; }
   .fullTitle {
     display: none;
   }
@@ -236,6 +210,12 @@
   .shortTitle {
     display: inline;
   }
+}
+
+@media (max-width: 359px) {
+  .tabs { grid-template-columns: minmax(0, 1fr); }
+  .brandLink { justify-self: center; }
+  .helpActions { grid-column: 1; grid-row: 3; justify-self: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

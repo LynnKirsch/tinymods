@@ -34,6 +34,7 @@ export default function GlobalServiceTabs({ onServiceClick, helpContent, selecte
   return (
     <nav
       className={styles.tabs}
+      data-ui-theme={theme}
       aria-label="Сервисы Tinymods"
     >
       <Link className={styles.brandLink} href="/" aria-label="Tinymods — главная">
@@ -50,7 +51,6 @@ export default function GlobalServiceTabs({ onServiceClick, helpContent, selecte
               key={service.id}
               className={active ? `${styles.tab} ${styles.activeTab}` : styles.tab}
               href={service.href}
-              data-ui-theme={service.id === "html-content-editor" ? "editor" : undefined}
               aria-current={current ? "page" : undefined}
               onClick={(event) => onServiceClick?.(event, service)}
             >

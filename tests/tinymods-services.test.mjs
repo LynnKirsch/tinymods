@@ -108,6 +108,7 @@ for (const [pathname, theme, activeHref] of [
     assert.equal(nav.type, "nav");
     assert.equal(nav.props["aria-label"], "Сервисы Tinymods");
     assert.equal(nav.props.style, undefined);
+    assert.equal(nav.props["data-ui-theme"], theme);
     const logo = nav.props.children[0];
     assert.equal(logo.type, "Link");
     assert.equal(logo.props.href, "/");
@@ -122,7 +123,7 @@ for (const [pathname, theme, activeHref] of [
       assert.equal(link.props["aria-current"], active ? "page" : undefined);
       assert.equal(link.props.className, active ? "tab activeTab" : "tab");
       assert.equal(link.props.style, undefined);
-      assert.equal(link.props["data-ui-theme"], index === 1 ? "editor" : undefined);
+      assert.equal(link.props["data-ui-theme"], undefined, "Both links inherit the navigation theme");
       assert.equal(Boolean(link.props.children[0]), active);
       if (active) assert.equal(link.props.children[0].props["aria-hidden"], "true");
       const event = { button: 0 };
@@ -170,20 +171,22 @@ test("service navigation uses shared typography and semantic theme tokens withou
   assert.doesNotMatch(shellCss, /#[\da-f]{3,8}\b|rgba?\(|(?:linear|radial)-gradient\(|--(?:tool|service)-accent|\b(?:Inter|Manrope|Arial)\b|font-weight:\s*[789]00/i);
   for (const token of [
     "font-family", "font-12", "weight-control", "weight-heading", "leading-control",
-    "gradient-app", "surface-1", "surface-hover", "text-primary", "text-secondary",
-    "border", "border-strong", "accent", "gradient-soft", "accent-ink", "accent-border", "accent-hover",
+    "gradient-app", "surface-1", "surface-2", "surface-hover", "text-primary", "text-secondary",
+    "border", "accent", "accent-soft", "accent-ink", "accent-border", "accent-hover",
     "focus-ring", "radius-md", "motion-normal", "ease",
   ]) assert.ok(shellCss.includes(`var(--ui-${token})`), token);
   assert.match(shellCss, /\.tab:focus-visible\s*\{\s*outline: 3px solid var\(--ui-focus-ring\);/);
-  assert.match(shellCss, /\.activeTab\s*\{[^}]*background: var\(--ui-gradient-soft\);[^}]*font-weight: var\(--ui-weight-heading\);/);
+  assert.match(shellCss, /\.activeTab\s*\{[^}]*background: var\(--ui-accent-soft\);[^}]*font-weight: var\(--ui-weight-heading\);/);
   assert.doesNotMatch(shellCss.match(/\.activeTab\s*\{([^}]*)\}/)[1], /height|padding|radius/);
   assert.match(shellCss, /\.tabAccent\s*\{[^}]*width: var\(--ui-space-8\);[^}]*height: var\(--ui-space-8\);/);
 });
 
-test("Editor shell uses cool background and soft blue tabs without changing shared geometry", () => {
+test("Navigation uses the selected service palette for both links and flat fills", () => {
   assert.match(shellCss, /\.transitionRoot:global\(\[data-ui-theme="editor"\]\)\s*\{\s*background: var\(--ui-bg-app\);\s*\}/);
-  assert.match(shellCss, /\.transitionRoot:global\(\[data-ui-theme="editor"\]\) \.activeTab,\s*\.transitionRoot:global\(\[data-ui-theme="editor"\]\) \.activeTab:hover\s*\{\s*background: var\(--ui-accent-soft\);\s*\}/);
-  assert.match(shellCss, /\.activeTab\s*\{[^}]*border-color: var\(--ui-accent-border\);[^}]*background: var\(--ui-gradient-soft\);[^}]*color: var\(--ui-accent-ink\);/);
+  assert.match(tabsSource, /className=\{styles.tabs\}\s*data-ui-theme=\{theme\}/);
+  assert.doesNotMatch(shellCss, /\.tab:global|\.activeTab:global|var\(--ui-gradient-soft\)/);
+  assert.match(shellCss, /\.tab\s*\{[^}]*background: color-mix\(in srgb, var\(--ui-accent-soft\) 44%, var\(--ui-surface-1\)\);[^}]*color: var\(--ui-accent-ink\);/);
+  assert.match(shellCss, /\.activeTab\s*\{[^}]*border-color: var\(--ui-accent-border\);[^}]*background: var\(--ui-accent-soft\);[^}]*color: var\(--ui-accent-ink\);/);
   assert.match(shellCss, /\.tabAccent\s*\{[^}]*background: var\(--ui-accent\);/);
 });
 
@@ -198,11 +201,12 @@ test("shell retains responsive gutters, tab scrolling and working area geometry"
     const padding = gutters.filter(([min]) => width >= min).at(-1)?.[1] ?? 15;
     assert.equal(padding, expected, `gutter at ${width}px`);
   }
-  assert.match(shellCss, /\.tabs\s*\{[^}]*position: relative;[^}]*padding: 0 15px;[^}]*display: grid;[^}]*grid-template-columns: repeat\(12, minmax\(0, 1fr\)\);/);
-  assert.match(shellCss, /\.brandLink\s*\{[^}]*grid-column: 1 \/ 5;[^}]*display: inline-flex;/);
+  assert.match(shellCss, /\.tabs\s*\{[^}]*position: relative;[^}]*width: 100%;[^}]*padding: 10px 15px;[^}]*background: var\(--ui-surface-2\);[^}]*display: grid;/);
+  assert.match(shellCss, /\.tabs\s*\{\s*grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\);/);
+  assert.match(shellCss, /\.brandLink\s*\{[^}]*grid-column: 1;[^}]*display: inline-flex;/);
   assert.match(shellCss, /\.brandLink img\s*\{[^}]*max-width: 100%;[^}]*height: auto;/);
   assert.doesNotMatch(shellCss.match(/\.brandLink\s*\{([^}]*)\}/)[1], /position:\s*absolute|margin-left|transform/);
-  assert.match(shellCss, /\.tabScroller\s*\{[^}]*display: flex;[^}]*overflow-x: auto;[^}]*overflow-y: hidden;/);
+  assert.match(shellCss, /\.tabScroller\s*\{[^}]*display: flex;[^}]*justify-content: safe center;[^}]*overflow-x: auto;[^}]*overflow-y: hidden;/);
   assert.match(shellCss, /\.pageStack\s*\{[^}]*display: grid;[^}]*overflow-x: clip;/);
   assert.match(shellCss, /\.pageLayer\s*\{[^}]*grid-area: 1 \/ 1;[^}]*contain: paint;[^}]*will-change: transform;/);
   assert.match(shellCss, /\.pageLayerEntering\s*\{\s*height: 100dvh;\s*overflow: clip;/);
@@ -277,7 +281,8 @@ test("Privacy selects the blue Editor tab without claiming a different URL is cu
   const links = tree.props.children[1].props.children;
   assert.equal(links[0].props.className, "tab");
   assert.equal(links[1].props.className, "tab activeTab");
-  assert.equal(links[1].props["data-ui-theme"], "editor");
+  assert.equal(tree.props["data-ui-theme"], "editor");
+  assert.ok(links.every(link => link.props["data-ui-theme"] === undefined));
   assert.equal(links[0].props["aria-current"], undefined);
   assert.equal(links[1].props["aria-current"], undefined);
   assert.equal(tree.props.children[2], null);
