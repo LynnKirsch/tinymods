@@ -231,40 +231,87 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
 
   return (
     <div className={styles.player} data-instruction-player data-playing={playing}
-      data-scrubbing={scrubbing}
+      data-scrubbing={scrubbing} data-controls-visible={showToolbar}
+      onPointerMove={trackMouse}
+      onPointerLeave={() => { lastMousePosition.current = null; }}
       style={{ "--tutorial-ratio": ratio } as CSSProperties}>
       <video ref={videoRef} poster={withBasePath(poster)} preload="none" playsInline
         aria-label={title}
         onLoadedMetadata={event => {
           const video = event.currentTarget;
           if (video.videoWidth && video.videoHeight) setRatio(video.videoWidth / video.videoHeight);
+          if (Number.isFinite(video.duration)) setDuration(video.duration);
+          setCurrentTime(video.currentTime);
         }}
-        onPlaying={() => { setHasPlayed(true); setPlaying(true); setLoading(false); }}
+        onDurationChange={event => {
+          if (Number.isFinite(event.currentTarget.duration)) setDuration(event.currentTarget.duration);
+        }}
+        onTimeUpdate={event => setCurrentTime(event.currentTarget.currentTime)}
+        onSeeked={event => setCurrentTime(event.currentTarget.currentTime)}
+        onPlaying={() => {
+          setHasPlayed(true); setPlaying(true); setEnded(false); setLoading(false);
+          setControlsVisible(false); clearHideTimer(); lastMousePosition.current = null;
+        }}
         onPause={() => { setPlaying(false); setLoading(false); }}
-        onEnded={() => { stopScrubbing(); setPlaying(false); setLoading(false); }}
-        onError={() => { stopScrubbing(); setFailed(true); setLoading(false); setPlaying(false); }}
+        onEnded={() => {
+          stopScrubbing(); setPlaying(false); setEnded(true);
+          setLoading(false); setControlsVisible(false); clearHideTimer();
+        }}
+        onError={() => {
+          stopScrubbing(); setFailed(true); setLoading(false);
+          setPlaying(false); clearHideTimer();
+        }}
       />
       {posterArtwork && !hasPlayed ? <TutorialArtwork artwork={posterArtwork} /> : null}
-      <button type="button" className={styles.playToggle} onClick={toggle}
-        aria-label={playing ? "Пауза" : "Воспроизвести видео"} aria-busy={loading}>
-        <span className={styles.playIcon}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-            {playing ? <path d="M7 5h4v14H7zm6 0h4v14h-4z" /> : <path d="M9 5.5 20 12 9 18.5z" />}
+      <button type="button" className={styles.surfaceToggle}
+        onPointerDown={event => { lastPointerType.current = event.pointerType; }}
+        onClick={onSurfaceClick}
+        aria-label={playing ? "Пауза" : "Воспроизвести видео"}
+        aria-busy={loading}>
+        {showCenterPlay ? <span className={styles.playIcon} aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M9 5.5 20 12 9 18.5z" />
           </svg>
-        </span>
+        </span> : null}
       </button>
-      <button type="button" className={styles.seekBack} onClick={() => navigate(-1)}
-        aria-label={scrubbing === -1 ? "Остановить перемотку назад" : "Перемотать к началу со скоростью 4×"}
-        aria-pressed={scrubbing === -1} title="Назад · 4×">
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.5 5.5 7 12l9.5 6.5v-13Z" /></svg>
-      </button>
-      <button type="button" className={styles.seekForward} onClick={() => navigate(1)}
-        aria-label={scrubbing === 1 ? "Остановить перемотку вперёд" : "Перемотать к концу со скоростью 4×"}
-        aria-pressed={scrubbing === 1} title="Вперёд · 4×">
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7.5 5.5 17 12l-9.5 6.5v-13Z" /></svg>
-      </button>
+      <div className={styles.toolbar} aria-hidden={!showToolbar}>
+        <button type="button" className={styles.transportButton} tabIndex={showToolbar ? 0 : -1}
+          onClick={() => navigate(-1)} title="Назад · 4×"
+          aria-label={scrubbing === -1 ? "Остановить перемотку назад" : "Перемотать назад со скоростью 4×"}
+          aria-pressed={scrubbing === -1}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+            <path d="M16.5 5.5 7 12l9.5 6.5v-13Z" />
+          </svg>
+        </button>
+        <button type="button" className={styles.transportButton} tabIndex={showToolbar ? 0 : -1}
+          onClick={toggle} aria-label={playing ? "Пауза" : "Воспроизвести видео"}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+            {playing ? <path d="M7 5h4v14H7zm6 0h4v14h-4z" /> :
+              <path d="M9 5.5 20 12 9 18.5z" />}
+          </svg>
+        </button>
+        <button type="button" className={styles.transportButton} tabIndex={showToolbar ? 0 : -1}
+          onClick={() => navigate(1)} title="Вперёд · 4×"
+          aria-label={scrubbing === 1 ? "Остановить перемотку вперёд" : "Перемотать вперёд со скоростью 4×"}
+          aria-pressed={scrubbing === 1}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+            <path d="M7.5 5.5 17 12l-9.5 6.5v-13Z" />
+          </svg>
+        </button>
+        <input type="range" className={styles.progress} tabIndex={showToolbar ? 0 : -1}
+          min={0} max={safeDuration || 1} step={0.1}
+          value={Math.min(safeDuration || 1, elapsed)}
+          disabled={!safeDuration}
+          onChange={event => seekTo(Number(event.currentTarget.value))}
+          aria-label="Позиция воспроизведения"
+          style={{ "--video-progress": progress + "%" } as CSSProperties}
+        />
+        <span className={styles.clock} aria-live="off">{formatTime(elapsed)} / {formatTime(safeDuration)}</span>
+      </div>
       {loading && !playing ? <span className={styles.loading} role="status">Загрузка видео…</span> : null}
-      {failed ? <div className={styles.error} role="status">Не удалось загрузить видео. <a href={fallbackUrl} target="_blank" rel="noopener noreferrer">Смотреть в Dropbox</a></div> : null}
+      {failed ? <div className={styles.error} role="status">
+        Не удалось загрузить видео. <a href={fallbackUrl} target="_blank" rel="noopener noreferrer">Смотреть в Dropbox</a>
+      </div> : null}
     </div>
   );
 }
