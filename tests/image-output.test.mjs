@@ -1004,10 +1004,10 @@ test("result scope needs two selected ready photos and two common widths", () =>
   assert.equal(show([item("a", [1024, 768]), item("b", [640, 480])], new Set(["a", "b"])), false,
     "no shared size");
   assert.equal(show([a, b, c], new Set()), false, "none selected");
-  assert.match(componentSource, /const selectedReadyItems = readyBatchItems\\.filter/);
+  assert.match(componentSource, /const selectedReadyItems = readyBatchItems\.filter/);
   assert.match(componentSource, /const showResultSizeScope = hasUsefulSharedReadyWidths/);
-  assert.match(componentSource, /\\{showResultSizeScope \\? \\(/);
-  assert.match(componentSource, /if \\(showResultSizeScope && resultSizeScope === "all"\\)/);
+  assert.match(componentSource, /\{showResultSizeScope \? \(/);
+  assert.match(componentSource, /if \(showResultSizeScope && resultSizeScope === "all"\)/);
   assert.match(componentSource, /const resultWidthChoices = showResultSizeScope && resultSizeScope === "all"/);
   assert.doesNotMatch(componentSource, /hideResultSizeScope/);
 });
