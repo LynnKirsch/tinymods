@@ -4,14 +4,15 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject 
 import { withBasePath } from "../../lib/site-url";
 import styles from "./InstructionVideo.module.css";
 
-type VideoProps = { source: string; poster: string; fallbackUrl: string; title: string; posterArtwork?: "tilda-image-link" };
+type VideoProps = { source: string; poster: string; fallbackUrl: string; title: string; posterArtwork?: "tilda-image-link" | "html-editor" };
 
 // A resolution-independent recreation of the approved tutorial cover. The
 // existing local Onest font renders the text at the actual player size.
-function TildaImageLinkArtwork() {
+function TutorialArtwork({ artwork }: { artwork: NonNullable<VideoProps["posterArtwork"]> }) {
   const gradient = useId();
+  const editor = artwork === "html-editor";
   return (
-    <svg className={styles.posterArtwork} data-tutorial-artwork="tilda-image-link"
+    <svg className={styles.posterArtwork} data-tutorial-artwork={artwork}
       viewBox="0 0 1672 941" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={gradient} x1="0%" y1="100%" x2="100%" y2="0%">
@@ -25,6 +26,16 @@ function TildaImageLinkArtwork() {
       <rect x="629.5" y="256.5" width="413" height="60" rx="30" fill="#eff4ff" stroke="#d3e1ff" strokeWidth="2" />
       <text x="836" y="295" textAnchor="middle" fontSize="23" fontWeight="700"
         letterSpacing="3" textLength="350" lengthAdjust="spacingAndGlyphs" fill="#3666fb">TINYMODS · ИНСТРУКЦИЯ</text>
+      {editor ? <>
+        <g fontSize="77" fontWeight="700" textAnchor="middle" fill="#151c2b">
+          <text x="836" y="443" textLength="1030" lengthAdjust="spacingAndGlyphs">Как работать с редактором</text>
+          <text x="836" y="536"><tspan fill="#3666fb">HTML</tspan> в сервисе TinyMods</text>
+        </g>
+        <g fontSize="33" fontWeight="500" textAnchor="middle" fill="#68728b">
+          <text x="836" y="632">Меняйте тексты, изображения и ссылки</text>
+          <text x="836" y="675">без ручного редактирования кода</text>
+        </g>
+      </> : <>
       <g fontSize="77" fontWeight="700" fill="#151c2b">
         <text x="836" y="443" textAnchor="middle" textLength="1110" lengthAdjust="spacingAndGlyphs">Как загрузить изображение</text>
         <text x="335" y="536" textLength="311" lengthAdjust="spacingAndGlyphs">в Tilda и</text>
@@ -32,6 +43,7 @@ function TildaImageLinkArtwork() {
       </g>
       <text x="836" y="649" textAnchor="middle" fontSize="35" fontWeight="500" textLength="925"
         lengthAdjust="spacingAndGlyphs" fill="#68728b">Ссылку на изображение можно вставить в любой код</text>
+      </>}
       <path d="M733 709h206" stroke="#3666fb" strokeWidth="5" />
     </svg>
   );
@@ -84,7 +96,7 @@ function Player({ source, poster, fallbackUrl, title, videoRef, posterArtwork }:
         onEnded={() => { setPlaying(false); setLoading(false); }}
         onError={() => { setFailed(true); setLoading(false); setPlaying(false); }}
       />
-      {posterArtwork === "tilda-image-link" && !hasPlayed ? <TildaImageLinkArtwork /> : null}
+      {posterArtwork && !hasPlayed ? <TutorialArtwork artwork={posterArtwork} /> : null}
       <button type="button" className={styles.playToggle} onClick={toggle}
         aria-label={playing ? "Пауза" : "Воспроизвести видео"} aria-busy={loading}>
         <span className={styles.playIcon}>
@@ -131,7 +143,7 @@ export default function InstructionVideo(props: VideoProps) {
   const [expanded, setExpanded] = useState(false);
   const inlineVideoRef = useRef<HTMLVideoElement>(null);
   return (
-    <div className={styles.tutorial} data-instruction-video>
+    <div className={styles.tutorial} data-instruction-video={props.posterArtwork ?? ""}>
       <Player {...props} videoRef={inlineVideoRef} />
       <button type="button" className={styles.expand} aria-haspopup="dialog" onClick={() => {
         inlineVideoRef.current?.pause();
