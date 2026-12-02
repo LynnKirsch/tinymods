@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 941" width="1672" height="941">
+  <title>Где находятся общие стили для сайта в Tilda</title>
+  <defs><linearGradient id="bg" x1="0%" y1="100%" x2="100%" y2="0%"><stop stop-color="#f8fafc"/><stop offset=".55" stop-color="#f9fafc"/><stop offset="1" stop-color="#f0f4fe"/></linearGradient></defs>
+  <rect width="1672" height="941" fill="url(#bg)"/>
+  <circle cx="1585" cy="-8" r="282" stroke="#dbe6fe" stroke-width="1.5" fill="none"/>
+  <g font-family="Onest, system-ui, sans-serif" text-anchor="middle">
+    <text x="836" y="295" font-size="23" font-weight="700" letter-spacing="3" textLength="350" lengthAdjust="spacingAndGlyphs" fill="#3666fb">TINYMODS · ИНСТРУКЦИЯ</text>
+    <g font-size="77" font-weight="700" fill="#151c2b"><text x="836" y="408">Где находятся</text><text x="836" y="500" fill="#3666fb">общие стили</text><text x="836" y="592">для сайта в Tilda</text></g>
+    <text x="836" y="678" font-size="35" font-weight="500" textLength="965" lengthAdjust="spacingAndGlyphs" fill="#68728b">Добавьте общие стили к своему коду в редакторе HTML</text>
+  </g>
+  <path d="M733 709h206" stroke="#3666fb" stroke-width="5"/>
+</svg>

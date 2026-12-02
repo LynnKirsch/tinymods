@@ -1247,16 +1247,18 @@ async function checkTutorialVideo(page) {
   step('instruction video / local poster / play pause ended / nested dialog');
   const trigger = 'nav[aria-label="Сервисы Tinymods"] [aria-label="Справка текущего инструмента"] button:first-child';
   await page.click(trigger);
-  await page.wait(() => document.querySelectorAll('[data-instruction-video] > [data-instruction-player]').length === 2, 'Both tutorial videos in instruction');
+  await page.wait(() => document.querySelectorAll('[data-instruction-video] > [data-instruction-player]').length === 3, 'All three tutorial videos in instruction');
   assert.equal(await page.fn(() => {
     const tutorials = [...document.querySelectorAll('[data-instruction-video]')];
     const firstHeading = [...document.querySelectorAll('#service-help-panel h3')].find(heading => heading.textContent.startsWith('1.'));
     return tutorials[0].dataset.instructionVideo === 'html-editor' &&
-      tutorials[1].dataset.instructionVideo === 'tilda-image-link' &&
+      tutorials[1].dataset.instructionVideo === 'tilda-site-styles' &&
+      tutorials[2].dataset.instructionVideo === 'tilda-image-link' &&
+      tutorials[1].previousElementSibling?.textContent === 'или в аналогичном поле с CSS-кодом страницы/сайта.' &&
       Boolean(tutorials[0].compareDocumentPosition(firstHeading) & Node.DOCUMENT_POSITION_FOLLOWING) &&
       tutorials.every(tutorial => tutorial.querySelector('svg[data-tutorial-artwork]')?.getAttribute('viewBox') === '0 0 1672 941' &&
         !tutorial.querySelector('video').hasAttribute('src'));
-  }), true, 'Intro tutorial precedes step one and both posters are vector');
+  }), true, 'Tutorials retain their order and all posters are vector');
   const inline = '[data-instruction-video="tilda-image-link"] > [data-instruction-player]';
   const modal = 'dialog[data-instruction-video-dialog][open]';
   await page.fn(selector => document.querySelector(selector).scrollIntoView({ block: 'center' }), inline);
@@ -1280,7 +1282,7 @@ async function checkTutorialVideo(page) {
     Object.defineProperty(HTMLMediaElement.prototype, 'src', {
       ...descriptor,
       set(value) {
-        if (/tinymods-tilda-tutorial-[12]\.mp4/.test(value)) {
+        if (/tinymods-tilda-tutorial-[123]\.mp4/.test(value)) {
           this.addEventListener('loadedmetadata', () => { this.playbackRate = .25; }, { once: true });
           return descriptor.set.call(this, url);
         }
@@ -1288,6 +1290,18 @@ async function checkTutorialVideo(page) {
       },
     });
   }, smokeClip.toString('base64'));
+  const siteStyles = '[data-instruction-video="tilda-site-styles"] > [data-instruction-player]';
+  await page.fn(selector => document.querySelector(selector).scrollIntoView({ block: 'center' }), siteStyles);
+  await page.click(siteStyles + ' button[aria-label="Воспроизвести видео"]');
+  await page.wait(() => document.querySelector('[data-instruction-video="tilda-site-styles"] > [data-instruction-player]')?.dataset.playing === 'true', 'Third tutorial plays');
+  await page.fn(() => document.querySelector('[data-instruction-video="tilda-site-styles"] > button').click());
+  await page.wait(() => Boolean(document.querySelector('dialog[data-instruction-video-dialog]:modal svg[data-tutorial-artwork="tilda-site-styles"]')), 'Third tutorial has its own modal cover');
+  assert.equal(await page.fn(() => document.querySelector('[data-instruction-video="tilda-site-styles"] video').paused), true, 'Expanded third tutorial pauses inline video');
+  await page.click(modal + ' button[aria-label="Воспроизвести видео"]');
+  await page.wait(() => document.querySelector('dialog[data-instruction-video-dialog] [data-instruction-player]')?.dataset.playing === 'true', 'Third modal plays');
+  await page.click(modal + ' button[aria-label="Закрыть видео"]');
+  await page.wait(() => !document.querySelector('dialog[data-instruction-video-dialog]'), 'Third tutorial modal closes');
+  await page.fn(selector => document.querySelector(selector).scrollIntoView({ block: 'center' }), inline);
   await page.click(inline + ' button[aria-label="Воспроизвести видео"]');
   await page.wait(() => document.querySelector('[data-instruction-video="tilda-image-link"] > [data-instruction-player]')?.dataset.playing === 'true', 'Tutorial plays on click');
   await page.wait(() => !document.querySelector('[data-instruction-video="tilda-image-link"] > [data-instruction-player] [data-tutorial-artwork]'), 'Inline vector cover is removed on playback');
