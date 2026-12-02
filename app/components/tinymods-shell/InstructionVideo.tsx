@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject,
 import { withBasePath } from "../../lib/site-url";
 import styles from "./InstructionVideo.module.css";
 
-type VideoProps = { source: string; poster: string; fallbackUrl: string; title: string; posterArtwork?: "tilda-image-link" | "html-editor" };
+type VideoProps = { source: string; poster: string; fallbackUrl: string; title: string; posterArtwork?: "tilda-image-link" | "html-editor" | "tilda-site-styles" };
 
 // A resolution-independent recreation of the approved tutorial cover. The
 // existing local Onest font renders the text at the actual player size.
@@ -25,7 +25,15 @@ function TutorialArtwork({ artwork }: { artwork: NonNullable<VideoProps["posterA
       <circle cx="1585" cy="-8" r="282" stroke="#dbe6fe" strokeWidth="1.5" fill="none" />
       <text x="836" y="295" textAnchor="middle" fontSize="23" fontWeight="700"
         letterSpacing="3" textLength="350" lengthAdjust="spacingAndGlyphs" fill="#3666fb">TINYMODS · ИНСТРУКЦИЯ</text>
-      {editor ? <>
+      {artwork === "tilda-site-styles" ? <>
+        <g fontSize="77" fontWeight="700" textAnchor="middle" fill="#151c2b">
+          <text x="836" y="408">Где находятся</text>
+          <text x="836" y="500" fill="#3666fb">общие стили</text>
+          <text x="836" y="592">для сайта в Tilda</text>
+        </g>
+        <text x="836" y="678" textAnchor="middle" fontSize="35" fontWeight="500"
+          textLength="965" lengthAdjust="spacingAndGlyphs" fill="#68728b">Добавьте общие стили к своему коду в редакторе HTML</text>
+      </> : editor ? <>
         <g fontSize="77" fontWeight="700" textAnchor="middle" fill="#151c2b">
           <text x="836" y="443" textLength="1030" lengthAdjust="spacingAndGlyphs">Как работать с редактором</text>
           <text x="836" y="536"><tspan fill="#3666fb">HTML</tspan> в сервисе TinyMods</text>
