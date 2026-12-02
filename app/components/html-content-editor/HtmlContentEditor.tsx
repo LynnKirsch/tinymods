@@ -1542,7 +1542,7 @@ export default function HtmlContentEditor() {
       <section className={styles.hero}>
         <h1>HTML Content Editor</h1>
         <p>Редактируйте тексты, ссылки и изображения прямо в браузере.</p>
-        <p className={styles.localNote}>Загружайте блоки в том порядке, в котором они расположены на странице. Общие стили и скрипты страницы или сайта загружайте отдельно. Внешние миниатюры загружаются с адресов, указанных в коде.</p>
+        <p className={styles.localNote}>Загружайте блоки в том порядке, в котором они расположены на странице. Общие стили и скрипты страницы или сайта загружайте отдельно.</p>
       </section>
       <section className={styles.codeLoaderGrid} aria-label="Загрузка кода">
         <div className={styles.blockStack}>
